@@ -61,3 +61,13 @@ python benchmark.py
 | Extract Min | `O(log n)` | `O(n)` scan |
 | Peek Next | `O(1)` | `O(n)` scan |
 | Space | `O(n)` | `O(n)` |
+
+## User Dashboard
+<img width="1912" height="1087" alt="image" src="https://github.com/user-attachments/assets/a17e7135-ae60-423a-96b9-db40aa7a7e41" />
+## Admin Dashboard
+<img width="1917" height="1092" alt="image" src="https://github.com/user-attachments/assets/a375a59c-d7f1-4b46-b96a-3e8338c60c7b" />
+## Benchmark User side
+<img width="1917" height="1086" alt="image" src="https://github.com/user-attachments/assets/11891a7c-0ffb-4bc1-abc5-4b1f20717ceb" />
+## Task Added via terminal
+<img width="1416" height="742" alt="image" src="https://github.com/user-attachments/assets/5cca555e-8599-40a3-92d0-d87bbecbc20a" />
+
