@@ -1,0 +1,89 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}System Benchmarking – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Benchmarking{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">System-Level DSA Benchmarking</h3>
+    <p class="text-muted small mb-0">Full-scale Heap vs List evaluation, CSV generation, and Matplotlib PNG report gallery.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('user.api_benchmark_export') }}" class="btn btn-soft"><i class="fa-solid fa-download me-1"></i> Export CSV</a>
+    <button class="btn btn-teal" id="adminBenchBtn" onclick="runAdminBench()"><i class="fa-solid fa-play me-1"></i> Run Benchmark (100–5000)</button>
+  </div>
+</div>
+
+<div class="tf-card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Latest Benchmark Results</h6>
+  <div id="adminBenchOut" class="table-responsive small">
+    {% if runs %}
+      {% set latest = runs[0] %}
+      <table class="table tf-table">
+        <thead><tr><th>Algorithm</th><th>n</th><th>Insert ms</th><th>Extract ms</th><th>Peak KiB</th><th>Inspected</th><th>Correct</th></tr></thead>
+        <tbody>
+          {% for r in latest.summary %}
+            <tr>
+              <td class="fw-semibold text-capitalize">{{ r.algorithm }}</td>
+              <td>{{ r.n }}</td>
+              <td>{{ '%.3f'|format(r.insert_s_median * 1000) }}</td>
+              <td>{{ '%.3f'|format(r.extract_s_median * 1000) }}</td>
+              <td>{{ '%.1f'|format(r.peak_kb) }}</td>
+              <td>{{ r.elements_inspected }}</td>
+              <td><span class="badge bg-success-subtle text-success">{{ r.correct }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-muted mb-0">No benchmark runs recorded in the database yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if plot_files %}
+<div class="row g-4">
+  {% for img in plot_files %}
+    <div class="col-md-6">
+      <div class="tf-card p-3">
+        <div class="small fw-bold mb-2 text-muted">{{ img }}</div>
+        <img src="{{ url_for('admin.benchmark_plot', filename=img) }}" class="img-fluid rounded border" alt="{{ img }}">
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function runAdminBench() {
+  const btn = document.getElementById('adminBenchBtn');
+  btn.disabled = true;
+  document.getElementById('adminBenchOut').innerHTML = '<div class="py-3"><span class="spinner-border spinner-border-sm text-success me-2"></span>Running system benchmark (100, 500, 1000, 5000)...</div>';
+  try {
+    const d = await api('/api/admin/benchmark', { method: 'POST', body: { sizes: [100, 500, 1000, 5000], reps: 3 } });
+    document.getElementById('adminBenchOut').innerHTML = `
+      <table class="table tf-table">
+        <thead><tr><th>Algorithm</th><th>n</th><th>Insert ms</th><th>Extract ms</th><th>Peak KiB</th><th>Inspected</th><th>Correct</th></tr></thead>
+        <tbody>${d.summary.map(r => `
+          <tr>
+            <td class="fw-semibold text-capitalize">${esc(r.algorithm)}</td>
+            <td>${r.n}</td>
+            <td>${(r.insert_s_median * 1000).toFixed(3)}</td>
+            <td>${(r.extract_s_median * 1000).toFixed(3)}</td>
+            <td>${r.peak_kb.toFixed(1)}</td>
+            <td>${r.elements_inspected}</td>
+            <td><span class="badge bg-success-subtle text-success">${r.correct}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    showToast('System benchmark completed and plots updated.', 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

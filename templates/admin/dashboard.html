@@ -1,0 +1,300 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Admin Console Overview – TaskFlow{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+
+{% block page_content %}
+{% set c = overview.cards %}
+
+<!-- Enterprise Console Header Strip -->
+<div class="tf-admin-header p-3 px-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="tf-admin-badge"><i class="fa-solid fa-terminal me-1"></i> PLATFORM CONTROL</span>
+      <span class="small text-white-50 font-mono">Isolated Multi-Tenant Heap Engine</span>
+    </div>
+    <h4 class="fw-bold text-white mb-0 mt-1">System Administration Overview</h4>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="px-3 py-2 rounded-3 text-white small" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);">
+      <span class="text-white-50 me-1">Throughput:</span>
+      <strong class="font-mono">{{ c.total_inserts }}</strong> <span class="text-white-50">ins /</span>
+      <strong class="font-mono text-success">{{ c.total_extracts }}</strong> <span class="text-white-50">ext</span>
+    </div>
+    <a href="{{ url_for('admin.users_page') }}" class="btn btn-sm btn-light fw-semibold">
+      <i class="fa-solid fa-users-gear me-1"></i> Manage Users
+    </a>
+    <a href="{{ url_for('admin.monitoring_page') }}" class="btn btn-sm btn-teal">
+      <i class="fa-solid fa-heart-pulse me-1"></i> Monitor Queues
+    </a>
+  </div>
+</div>
+
+<!-- 7 Required Admin KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Total Registered Users</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value">{{ c.total_users }}</div>
+        <i class="fa-solid fa-users text-secondary"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi border-start border-3 border-success">
+      <div class="tf-kpi-label">Active Users</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value text-success">{{ c.active_users }}</div>
+        <i class="fa-solid fa-user-check text-success"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi border-start border-3 border-danger">
+      <div class="tf-kpi-label">Inactive Users</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value text-danger">{{ c.inactive_users }}</div>
+        <i class="fa-solid fa-user-slash text-danger"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Total Tasks</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value">{{ c.total_tasks }}</div>
+        <i class="fa-solid fa-layer-group text-primary"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Pending Tasks</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value text-warning">{{ c.pending_tasks }}</div>
+        <i class="fa-regular fa-clock text-warning"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Completed Tasks</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value" style="color:#0D9488;">{{ c.completed_tasks }}</div>
+        <i class="fa-solid fa-check-double" style="color:#0D9488;"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="tf-admin-kpi border-start border-3 border-danger">
+      <div class="tf-kpi-label">Critical Priority Tasks</div>
+      <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="tf-kpi-value text-danger">{{ c.critical_tasks }}</div>
+        <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Telemetry Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-user-plus me-2 text-info"></i>User Registration Growth</span>
+        <span class="badge bg-light text-dark border">7 Days</span>
+      </div>
+      <div class="p-3" style="height:210px;"><canvas id="regChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-chart-line me-2 text-success"></i>Platform-Wide Task Activity</span>
+        <span class="badge bg-light text-dark border">Created vs Completed</span>
+      </div>
+      <div class="p-3" style="height:210px;"><canvas id="taskActChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-chart-pie me-2 text-warning"></i>Task Priority Distribution</span>
+      </div>
+      <div class="p-3" style="height:210px;"><canvas id="adminDistChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Data-Dense Management Sections -->
+<div class="row g-3 mb-4">
+  <!-- Recently Registered Users -->
+  <div class="col-lg-7">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-users me-2 text-primary"></i>Recently Registered Users</span>
+        <a href="{{ url_for('admin.users_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Open Directory &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table tf-table table-sm">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in overview.recent_users %}
+              <tr>
+                <td class="font-mono small">#{{ u.id }}</td>
+                <td>
+                  <div class="fw-semibold small">{{ u.full_name }}</div>
+                  <div class="text-muted font-mono" style="font-size:0.72rem;">@{{ u.username }}</div>
+                </td>
+                <td class="small text-muted">{{ u.email }}</td>
+                <td><span class="badge {{ 'bg-dark' if u.role == 'admin' else 'bg-secondary-subtle text-dark' }}">{{ u.role }}</span></td>
+                <td><span class="status-badge {{ 'status-active' if u.is_active else 'status-inactive' }}">{{ 'Active' if u.is_active else 'Inactive' }}</span></td>
+                <td class="small text-muted text-nowrap">{{ u.created_at[:10] if u.created_at else '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4 small">No registered accounts found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scheduler System Status -->
+  <div class="col-lg-5">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-server me-2 text-success"></i>Scheduler System Status</span>
+        <a href="{{ url_for('admin.monitoring_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Live Monitor &rarr;</a>
+      </div>
+      <div class="p-3 d-flex flex-column gap-2 small">
+        <div class="p-2 px-3 bg-light rounded border d-flex justify-content-between align-items-center">
+          <span class="text-muted">Min-Heap Invariants (All Queues)</span>
+          <strong class="{{ 'text-success' if overview.health.all_heaps_invariant_ok else 'text-danger' }}">
+            <i class="fa-solid {{ 'fa-circle-check' if overview.health.all_heaps_invariant_ok else 'fa-circle-xmark' }} me-1"></i>
+            {{ 'All Valid' if overview.health.all_heaps_invariant_ok else 'Check Required' }}
+          </strong>
+        </div>
+        <div class="p-2 px-3 bg-light rounded border d-flex justify-content-between align-items-center">
+          <span class="text-muted">Isolated User Queues Active</span>
+          <strong class="font-mono">{{ overview.health.isolated_queues_active }} / {{ overview.health.total_queues }}</strong>
+        </div>
+        <div class="p-2 px-3 bg-light rounded border d-flex justify-content-between align-items-center">
+          <span class="text-muted">Database Connection</span>
+          <strong class="text-success">{{ overview.health.database }}</strong>
+        </div>
+        <div class="p-2 px-3 bg-light rounded border d-flex justify-content-between align-items-center">
+          <span class="text-muted">Backend Mail Service</span>
+          <strong>{{ overview.health.smtp.status }}</strong>
+        </div>
+        <div class="p-2 px-3 bg-light rounded border d-flex justify-content-between align-items-center">
+          <span class="text-muted">Total Platform Operations</span>
+          <strong class="font-mono">{{ c.total_inserts + c.total_extracts }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Audit & Activity Streams -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-wave-square me-2 text-info"></i>Recent System Activity</span>
+        <a href="{{ url_for('admin.activity_logs_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Full Audit Log &rarr;</a>
+      </div>
+      <div class="table-responsive" style="max-height:260px;">
+        <table class="table tf-table table-sm">
+          <thead><tr><th>Actor</th><th>Event</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for a in overview.recent_activity[:7] %}
+              <tr>
+                <td class="font-mono small">@{{ a.username }}</td>
+                <td><span class="badge bg-light text-dark border">{{ a.action }}</span></td>
+                <td class="small text-secondary">{{ a.details }}</td>
+                <td class="small text-muted text-nowrap">{{ a.timestamp[11:16] if a.timestamp else '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-4 small">No activity events logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head">
+        <span><i class="fa-solid fa-user-shield me-2 text-danger"></i>Recent Administrative Actions</span>
+        <a href="{{ url_for('admin.activity_logs_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Filter Admin &rarr;</a>
+      </div>
+      <div class="table-responsive" style="max-height:260px;">
+        <table class="table tf-table table-sm">
+          <thead><tr><th>Admin</th><th>Action</th><th>Audit Note</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for a in overview.recent_admin_actions %}
+              <tr>
+                <td class="font-mono small fw-semibold">@{{ a.username }}</td>
+                <td><span class="badge bg-dark text-white">{{ a.action }}</span></td>
+                <td class="small text-secondary">{{ a.details }}</td>
+                <td class="small text-muted text-nowrap">{{ a.timestamp[:16].replace('T', ' ') if a.timestamp else '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-4 small">No administrative interventions recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ov = {{ overview | tojson }};
+document.addEventListener('DOMContentLoaded', () => {
+  new Chart(document.getElementById('regChart'), {
+    type: 'bar',
+    data: {
+      labels: ov.charts.labels,
+      datasets: [{ label: 'Registrations', data: ov.charts.registrations, backgroundColor: '#101B2B', borderRadius: 4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  new Chart(document.getElementById('taskActChart'), {
+    type: 'line',
+    data: {
+      labels: ov.charts.labels,
+      datasets: [
+        { label: 'Created', data: ov.charts.tasks_created, borderColor: '#0D9488', backgroundColor: 'rgba(13,148,136,0.1)', fill: true, tension: 0.3 },
+        { label: 'Completed', data: ov.charts.tasks_completed, borderColor: '#10B981', tension: 0.3 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  const d = ov.priority_distribution;
+  new Chart(document.getElementById('adminDistChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['P1 Critical', 'P2 High', 'P3 Medium', 'P4 Low', 'P5 Very Low'],
+      datasets: [{ data: [d['1']||0, d['2']||0, d['3']||0, d['4']||0, d['5']||0], backgroundColor: ['#EF4444','#F97316','#EAB308','#3B82F6','#64748B'] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+  });
+});
+</script>
+{% endblock %}

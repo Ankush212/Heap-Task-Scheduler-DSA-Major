@@ -1,0 +1,212 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Account Settings – TaskFlow{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Account Settings</h3>
+    <p class="text-muted small mb-0">Manage your account information, notification preferences, security, and support requests.</p>
+  </div>
+  <a href="{{ url_for('user.support_page') }}" class="btn btn-teal btn-sm">
+    <i class="fa-solid fa-life-ring me-1"></i> Open Support Center
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- A. Account Information -->
+  <div class="col-lg-6">
+    <div class="tf-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-regular fa-id-card me-2" style="color:#0D9488;"></i>Account Information</h6>
+        <a href="{{ url_for('user.profile_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Edit Profile &rarr;</a>
+      </div>
+      <div class="bg-light rounded-3 border p-3 small d-flex flex-column gap-2">
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Full Name</span>
+          <strong>{{ current_user.full_name }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Username</span>
+          <strong class="font-mono">@{{ current_user.username }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Registered Email</span>
+          <strong>{{ current_user.email }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+          <span class="text-muted">Account Creation Date</span>
+          <strong>{{ current_user.created_at.strftime('%B %d, %Y') }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B. Notification Preferences -->
+  <div class="col-lg-6">
+    <div class="tf-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-regular fa-bell me-2" style="color:#0D9488;"></i>Notification Preferences</h6>
+        <a href="{{ url_for('user.notifications_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Notification Center &rarr;</a>
+      </div>
+      <form id="prefForm" onsubmit="savePreferences(event)">
+        <div class="d-flex flex-column gap-3 mb-3">
+          <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 border-bottom pb-2">
+            <div>
+              <label class="form-check-label fw-semibold small d-block" for="prefEmail">Email Notifications</label>
+              <span class="text-muted" style="font-size:0.78rem;">Receive email updates for enabled alert categories.</span>
+            </div>
+            <input class="form-check-input ms-2" type="checkbox" role="switch" id="prefEmail" {{ 'checked' if pref.email_notifications else '' }}>
+          </div>
+          <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 border-bottom pb-2">
+            <div>
+              <label class="form-check-label fw-semibold small d-block" for="prefTask">Task Completion Notifications</label>
+              <span class="text-muted" style="font-size:0.78rem;">Get notified when scheduled tasks finish execution.</span>
+            </div>
+            <input class="form-check-input ms-2" type="checkbox" role="switch" id="prefTask" {{ 'checked' if pref.task_notifications else '' }}>
+          </div>
+          <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 border-bottom pb-2">
+            <div>
+              <label class="form-check-label fw-semibold small d-block" for="prefAnn">Admin Announcements</label>
+              <span class="text-muted" style="font-size:0.78rem;">Receive important announcements from platform administrators.</span>
+            </div>
+            <input class="form-check-input ms-2" type="checkbox" role="switch" id="prefAnn" {{ 'checked' if pref.admin_announcements else '' }}>
+          </div>
+          <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0">
+            <div>
+              <label class="form-check-label fw-semibold small d-block" for="prefSys">Important System Updates</label>
+              <span class="text-muted" style="font-size:0.78rem;">Stay informed about maintenance and feature updates.</span>
+            </div>
+            <input class="form-check-input ms-2" type="checkbox" role="switch" id="prefSys" {{ 'checked' if pref.system_updates else '' }}>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-teal btn-sm" id="prefSaveBtn">
+          <i class="fa-solid fa-check me-1"></i> Save Notification Preferences
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- C. Security -->
+  <div class="col-lg-7">
+    <div class="tf-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-shield-halved me-2 text-success"></i>Security</h6>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+          </button>
+        </form>
+      </div>
+
+      <form class="mb-4" onsubmit="changePasswordSettings(event)">
+        <div class="row g-2 mb-2">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Current Password</label>
+            <input id="secOldPw" type="password" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input id="secNewPw" type="password" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Confirm Password</label>
+            <input id="secConfirmPw" type="password" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-navy btn-sm">Change Password</button>
+      </form>
+
+      <h6 class="fw-bold small text-uppercase text-muted mb-2">Recent Login &amp; Security Activity</h6>
+      <div class="table-responsive">
+        <table class="table tf-table table-sm">
+          <thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for act in login_activity %}
+              <tr>
+                <td><span class="badge bg-light text-dark border">{{ act.action.replace('_', ' ') }}</span></td>
+                <td class="small text-secondary">{{ act.details }}</td>
+                <td class="small text-muted text-nowrap">{{ act.timestamp[:16].replace('T', ' ') }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="text-center text-muted small py-3">No recent security events recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- D. Help & Support -->
+  <div class="col-lg-5">
+    <div class="tf-card p-4 h-100">
+      <h6 class="fw-bold mb-1"><i class="fa-solid fa-headset me-2" style="color:#0D9488;"></i>Help &amp; Support</h6>
+      <p class="text-muted small mb-3">Need assistance with tasks, heap visualization, or your account? Reach our administration team directly.</p>
+
+      <div class="d-grid gap-2 mb-3">
+        <a href="{{ url_for('user.support_page', category='General Query') }}" class="btn btn-soft text-start d-flex justify-content-between align-items-center">
+          <span><i class="fa-regular fa-circle-question me-2 text-teal"></i>Submit a Query</span>
+          <i class="fa-solid fa-chevron-right small text-muted"></i>
+        </a>
+        <a href="{{ url_for('user.support_page', category='Technical Issue') }}" class="btn btn-soft text-start d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-bug me-2 text-danger"></i>Report a Problem</span>
+          <i class="fa-solid fa-chevron-right small text-muted"></i>
+        </a>
+        <a href="{{ url_for('user.support_page', category='Login and Account Problem') }}" class="btn btn-soft text-start d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-user-shield me-2 text-primary"></i>Contact Administration</span>
+          <i class="fa-solid fa-chevron-right small text-muted"></i>
+        </a>
+        <a href="{{ url_for('user.support_page') }}#myTickets" class="btn btn-teal text-start d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-ticket me-2"></i>My Support Tickets</span>
+          <span class="badge bg-white text-dark">{{ ticket_stats.open }} open / {{ ticket_stats.total }} total</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function savePreferences(e) {
+  e.preventDefault();
+  const btn = document.getElementById('prefSaveBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/user/preferences', {
+      method: 'POST',
+      body: {
+        email_notifications: document.getElementById('prefEmail').checked,
+        task_notifications: document.getElementById('prefTask').checked,
+        admin_announcements: document.getElementById('prefAnn').checked,
+        system_updates: document.getElementById('prefSys').checked
+      }
+    });
+    showToast(res.message, 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function changePasswordSettings(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/user/password', {
+      method: 'POST',
+      body: {
+        current_password: document.getElementById('secOldPw').value,
+        new_password: document.getElementById('secNewPw').value,
+        confirm_password: document.getElementById('secConfirmPw').value
+      }
+    });
+    showToast(res.message, 'success');
+    e.target.reset();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+</script>
+{% endblock %}

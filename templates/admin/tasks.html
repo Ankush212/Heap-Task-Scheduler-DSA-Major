@@ -1,0 +1,148 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}All Tasks – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}All Tasks{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Global Task Inspector</h3>
+    <p class="text-muted small mb-0">Inspect tasks across isolated user queues without altering scheduling order.</p>
+  </div>
+</div>
+
+<div class="tf-card p-4">
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">All User Tasks <span class="badge bg-light text-dark border ms-1" id="adminTaskCount">0</span></h6>
+    <div class="d-flex flex-wrap gap-2">
+      <input id="atq" class="form-control form-control-sm" style="width:190px;" placeholder="Search task or owner..." oninput="loadAdminTasks()">
+      <select id="atUser" class="form-select form-select-sm w-auto" onchange="loadAdminTasks()">
+        <option value="">All Users</option>
+        {% for u in users %}
+          <option value="{{ u.id }}" {{ 'selected' if selected_user_id == u.id|string else '' }}>@{{ u.username }}</option>
+        {% endfor %}
+      </select>
+      <select id="atPri" class="form-select form-select-sm w-auto" onchange="loadAdminTasks()">
+        <option value="">All Priorities</option>
+        <option value="1">1 – Critical</option>
+        <option value="2">2 – High</option>
+        <option value="3">3 – Medium</option>
+        <option value="4">4 – Low</option>
+        <option value="5">5 – Very Low</option>
+      </select>
+      <select id="atStatus" class="form-select form-select-sm w-auto" onchange="loadAdminTasks()">
+        <option value="">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="completed">Completed</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead>
+        <tr>
+          <th>Task ID</th>
+          <th>Task Name</th>
+          <th>Owner</th>
+          <th>Priority</th>
+          <th>Arrival</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="adminTasksBody"></tbody>
+    </table>
+  </div>
+  <div id="adminTasksEmpty" class="tf-empty d-none">
+    <div class="tf-empty-icon"><i class="fa-regular fa-folder-open"></i></div>
+    <div class="fw-semibold text-dark">No tasks found</div>
+  </div>
+</div>
+
+<!-- Task Detail Modal -->
+<div class="modal fade" id="adminTaskModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="atModalTitle">Task Detail</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="atModalBody"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadAdminTasks() {
+  const q = document.getElementById('atq').value;
+  const uid = document.getElementById('atUser').value;
+  const pr = document.getElementById('atPri').value;
+  const st = document.getElementById('atStatus').value;
+  try {
+    const d = await api(`/api/admin/tasks?q=${encodeURIComponent(q)}&user_id=${encodeURIComponent(uid)}&priority=${encodeURIComponent(pr)}&status=${encodeURIComponent(st)}`);
+    const tasks = d.tasks || [];
+    document.getElementById('adminTaskCount').textContent = tasks.length;
+    document.getElementById('adminTasksEmpty').classList.toggle('d-none', tasks.length > 0);
+    document.getElementById('adminTasksBody').innerHTML = tasks.map(t => `
+      <tr>
+        <td class="font-mono fw-semibold">${esc(t.task_id)}</td>
+        <td>
+          <div class="fw-semibold">${esc(t.name)}</div>
+          <div class="small text-muted text-truncate" style="max-width:200px;">${esc(t.description || '')}</div>
+        </td>
+        <td class="small">@${esc(t.owner_username || ('user#' + t.user_id))}</td>
+        <td>${priorityBadge(t.priority, t.label)}</td>
+        <td class="font-mono">#${t.arrival_order}</td>
+        <td><span class="status-badge status-${t.status}">${esc(t.status)}</span></td>
+        <td class="small text-muted">${formatDate(t.created_at)}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-soft" onclick="inspectAdminTask(${t.id})"><i class="fa-regular fa-eye"></i></button>
+            <button class="btn btn-sm btn-outline-danger" title="Explicit Logged Removal" onclick="adminRemoveTask(${t.id}, '${esc(t.task_id)}')"><i class="fa-regular fa-trash-can"></i></button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function inspectAdminTask(dbId) {
+  try {
+    const d = await api(`/api/admin/tasks/${dbId}`);
+    const t = d.task;
+    document.getElementById('atModalTitle').textContent = `${t.task_id} · ${t.name}`;
+    document.getElementById('atModalBody').innerHTML = `
+      <div class="mb-3">${priorityBadge(t.priority, t.label)} <span class="status-badge status-${t.status} ms-1">${esc(t.status)}</span></div>
+      <p class="small text-secondary">${esc(t.description || 'No description provided.')}</p>
+      <div class="bg-light p-3 rounded-3 border small">
+        <div><strong>Owner:</strong> ${esc(t.owner_name)} (@${esc(t.owner_username)})</div>
+        <div><strong>Arrival Order:</strong> #${t.arrival_order}</div>
+        <div><strong>Created:</strong> ${formatDate(t.created_at)}</div>
+        <div><strong>Completed:</strong> ${formatDate(t.completed_at)}</div>
+      </div>`;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('adminTaskModal')).show();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function adminRemoveTask(dbId, taskId) {
+  const reason = window.prompt(`Enter explicit audit reason for removing task ${taskId}:`);
+  if (!reason) return;
+  try {
+    const res = await api(`/api/admin/tasks/${dbId}`, { method: 'DELETE', body: { reason } });
+    showToast(res.message, 'info');
+    await loadAdminTasks();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadAdminTasks);
+</script>
+{% endblock %}

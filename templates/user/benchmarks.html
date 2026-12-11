@@ -1,0 +1,133 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Benchmarks – TaskFlow{% endblock %}
+{% block breadcrumb %}Benchmarks{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Performance Benchmarks</h3>
+    <p class="text-muted small mb-0">Reproducible seeded runs using <code>time.perf_counter()</code> and <code>tracemalloc</code>.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('user.api_benchmark_export') }}" class="btn btn-soft"><i class="fa-solid fa-download me-1"></i> Export CSV</a>
+    <button class="btn btn-teal" id="benchBtn" onclick="runUserBench()"><i class="fa-solid fa-play me-1"></i> Run Benchmark (100–1000)</button>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Extraction Latency (ms, median)</h6>
+      <div style="height:240px;"><canvas id="benchTimeChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Peak Memory Usage (KiB)</h6>
+      <div style="height:240px;"><canvas id="benchMemChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="tf-card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Latest Benchmark Summary</h6>
+  <div id="benchOut" class="table-responsive text-muted small">
+    {% if recent_runs %}
+      {% set latest = recent_runs[0] %}
+      <table class="table tf-table">
+        <thead><tr><th>Algorithm</th><th>n</th><th>Insert (ms)</th><th>Extract (ms)</th><th>Peak KiB</th><th>Inspected</th><th>Correct</th></tr></thead>
+        <tbody>
+          {% for row in latest.summary %}
+            <tr>
+              <td class="fw-semibold text-capitalize">{{ row.algorithm }}</td>
+              <td>{{ row.n }}</td>
+              <td>{{ '%.3f'|format(row.insert_s_median * 1000) }}</td>
+              <td>{{ '%.3f'|format(row.extract_s_median * 1000) }}</td>
+              <td>{{ '%.1f'|format(row.peak_kb) }}</td>
+              <td>{{ row.elements_inspected }}</td>
+              <td><span class="badge bg-success-subtle text-success">{{ row.correct }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      Click <strong>Run Benchmark</strong> to execute a measured run.
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const initialBench = {{ recent_runs[0].summary | tojson if recent_runs else '[]' }};
+let tChart = null, mChart = null;
+
+function drawBenchCharts(summary) {
+  if (!summary || !summary.length) return;
+  const sizes = [...new Set(summary.map(r => r.n))].sort((a, b) => a - b);
+  const getSeries = (alg, key, scale = 1) => sizes.map(n => {
+    const item = summary.find(r => r.algorithm === alg && r.n === n);
+    return item ? item[key] * scale : 0;
+  });
+
+  if (tChart) tChart.destroy();
+  tChart = new Chart(document.getElementById('benchTimeChart'), {
+    type: 'line',
+    data: {
+      labels: sizes.map(n => `n=${n}`),
+      datasets: [
+        { label: 'Heap Extract (ms)', data: getSeries('heap', 'extract_s_median', 1000), borderColor: '#0D9488', tension: 0.25 },
+        { label: 'List Extract (ms)', data: getSeries('list', 'extract_s_median', 1000), borderColor: '#F97316', tension: 0.25 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  if (mChart) mChart.destroy();
+  mChart = new Chart(document.getElementById('benchMemChart'), {
+    type: 'bar',
+    data: {
+      labels: sizes.map(n => `n=${n}`),
+      datasets: [
+        { label: 'Heap Peak KiB', data: getSeries('heap', 'peak_kb'), backgroundColor: '#10B981', borderRadius: 6 },
+        { label: 'List Peak KiB', data: getSeries('list', 'peak_kb'), backgroundColor: '#3B82F6', borderRadius: 6 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+}
+
+async function runUserBench() {
+  const btn = document.getElementById('benchBtn');
+  btn.disabled = true;
+  document.getElementById('benchOut').innerHTML = '<div class="py-3"><span class="spinner-border spinner-border-sm text-success me-2"></span>Running Python benchmark (100, 500, 1000)...</div>';
+  try {
+    const d = await api('/api/benchmark', { method: 'POST', body: { sizes: [100, 500, 1000], reps: 3 } });
+    document.getElementById('benchOut').innerHTML = `
+      <table class="table tf-table">
+        <thead><tr><th>Algorithm</th><th>n</th><th>Insert (ms)</th><th>Extract (ms)</th><th>Peak KiB</th><th>Inspected</th><th>Correct</th></tr></thead>
+        <tbody>${d.summary.map(r => `
+          <tr>
+            <td class="fw-semibold text-capitalize">${esc(r.algorithm)}</td>
+            <td>${r.n}</td>
+            <td>${(r.insert_s_median * 1000).toFixed(3)}</td>
+            <td>${(r.extract_s_median * 1000).toFixed(3)}</td>
+            <td>${r.peak_kb.toFixed(1)}</td>
+            <td>${r.elements_inspected}</td>
+            <td><span class="badge bg-success-subtle text-success">${r.correct}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <div class="small text-muted mt-2">Environment: Python ${esc(d.environment.python)} · ${esc(d.environment.platform)}</div>`;
+    drawBenchCharts(d.summary);
+    showToast('Benchmark completed successfully.', 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+    document.getElementById('benchOut').textContent = 'Benchmark failed.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.addEventListener('DOMContentLoaded', () => drawBenchCharts(initialBench));
+</script>
+{% endblock %}

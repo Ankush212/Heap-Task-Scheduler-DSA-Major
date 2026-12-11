@@ -1,0 +1,230 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Support Tickets – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Support Tickets{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Support Ticket Management</h3>
+    <p class="text-muted small mb-0">Inspect user support queries, reply with updates, and manage ticket resolution statuses.</p>
+  </div>
+</div>
+
+<div class="tf-admin-panel">
+  <div class="tf-admin-panel-head flex-wrap gap-2">
+    <span><i class="fa-solid fa-life-ring me-2 text-success"></i>All Submitted Tickets <span class="badge bg-light text-dark border ms-1" id="atkCount">0</span></span>
+    <div class="d-flex flex-wrap gap-2">
+      <input id="atkSearch" class="form-control form-control-sm" style="width:200px;" placeholder="Search ticket #, user, subject..." oninput="loadAdminTickets()">
+      <select id="atkCat" class="form-select form-select-sm w-auto" onchange="loadAdminTickets()">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <select id="atkStatus" class="form-select form-select-sm w-auto" onchange="loadAdminTickets()">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}">{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table tf-table table-sm">
+      <thead>
+        <tr>
+          <th>Ticket #</th>
+          <th>User</th>
+          <th>Subject</th>
+          <th>Category</th>
+          <th>Status</th>
+          <th>Updated</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="atkBody"></tbody>
+    </table>
+  </div>
+  <div id="atkEmpty" class="tf-empty d-none">
+    <div class="tf-empty-icon"><i class="fa-regular fa-life-ring"></i></div>
+    <div class="fw-semibold text-dark">No matching support tickets</div>
+  </div>
+</div>
+
+<!-- Admin Ticket Inspection & Reply Modal -->
+<div class="modal fade" id="adminTicketModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <div>
+          <span class="font-mono small text-muted" id="atmNumber"></span>
+          <h5 class="modal-title fw-bold mb-0" id="atmTitle">Ticket Detail</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="atmBody">Loading...</div>
+      <div class="modal-footer border-top d-block">
+        <form onsubmit="sendAdminReply(event)" class="mb-2">
+          <div class="mb-2">
+            <textarea id="atmReplyMsg" class="form-control form-control-sm" rows="2" placeholder="Write administrator reply (automatically notifies user)..." required></textarea>
+          </div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <label class="small text-muted mb-0">Set Status:</label>
+              <select id="atmReplyStatus" class="form-select form-select-sm w-auto">
+                {% for st in statuses %}
+                  <option value="{{ st }}">{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-success" onclick="quickStatus('Resolved')">Mark Resolved</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="quickStatus('Closed')">Close Ticket</button>
+              <button type="submit" class="btn btn-sm btn-teal">Send Reply</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentAdminTicketId = null;
+
+function adminStatusBadge(st) {
+  const map = {
+    'Open': 'bg-primary-subtle text-primary',
+    'In Progress': 'bg-warning-subtle text-warning-emphasis',
+    'Waiting for User': 'bg-info-subtle text-info-emphasis',
+    'Resolved': 'bg-success-subtle text-success',
+    'Closed': 'bg-secondary-subtle text-secondary'
+  };
+  return `<span class="badge ${map[st] || 'bg-light text-dark'}">${esc(st)}</span>`;
+}
+
+async function loadAdminTickets() {
+  const q = document.getElementById('atkSearch').value;
+  const cat = document.getElementById('atkCat').value;
+  const st = document.getElementById('atkStatus').value;
+  try {
+    const d = await api(`/api/admin/support/tickets?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}&status=${encodeURIComponent(st)}`);
+    const rows = d.tickets || [];
+    document.getElementById('atkCount').textContent = rows.length;
+    document.getElementById('atkEmpty').classList.toggle('d-none', rows.length > 0);
+    document.getElementById('atkBody').innerHTML = rows.map(t => `
+      <tr>
+        <td class="font-mono fw-semibold text-nowrap">${esc(t.ticket_number)}</td>
+        <td class="small">
+          <div class="fw-semibold">${esc(t.owner?.full_name || 'User')}</div>
+          <div class="text-muted font-mono">@${esc(t.owner?.username || '')}</div>
+        </td>
+        <td class="fw-semibold">${esc(t.subject)}</td>
+        <td class="small text-muted">${esc(t.category)}</td>
+        <td>${adminStatusBadge(t.status)}</td>
+        <td class="small text-muted text-nowrap">${formatDate(t.updated_at)}</td>
+        <td><button class="btn btn-sm btn-teal" onclick="openAdminTicket(${t.id})">Manage</button></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function openAdminTicket(id) {
+  currentAdminTicketId = id;
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('adminTicketModal'));
+  document.getElementById('atmBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm"></span></div>';
+  modal.show();
+  await refreshAdminTicketModal();
+}
+
+async function refreshAdminTicketModal() {
+  if (!currentAdminTicketId) return;
+  try {
+    const d = await api(`/api/admin/support/tickets/${currentAdminTicketId}`);
+    const t = d.ticket;
+    document.getElementById('atmNumber').textContent = `${t.ticket_number} · ${t.category}`;
+    document.getElementById('atmTitle').textContent = t.subject;
+    document.getElementById('atmReplyStatus').value = t.status === 'Open' ? 'In Progress' : t.status;
+
+    const ownerInfo = t.owner
+      ? `<div class="p-2 px-3 rounded bg-light border small mb-3 d-flex flex-wrap justify-content-between gap-2">
+           <span><strong>User:</strong> ${esc(t.owner.full_name)} (@${esc(t.owner.username)})</span>
+           <span><strong>Email:</strong> ${esc(t.owner.email)}</span>
+           <span><strong>Account:</strong> ${t.owner.is_active ? 'Active' : 'Inactive'}</span>
+         </div>`
+      : '';
+
+    const attachHtml = t.has_attachment
+      ? `<div class="mt-2"><a href="/support/attachments/${t.id}" target="_blank" class="btn btn-sm btn-soft"><i class="fa-regular fa-image me-1"></i>Inspect Screenshot (${esc(t.attachment_original_name || 'attachment')})</a></div>`
+      : '';
+
+    const repliesHtml = (t.replies || []).length
+      ? t.replies.map(r => `
+          <div class="p-3 rounded-3 mb-2 ${r.sender_role === 'admin' ? 'bg-success-subtle border border-success-subtle' : 'bg-light border'}">
+            <div class="d-flex justify-content-between small mb-1">
+              <strong>${esc(r.sender_name)} <span class="badge ${r.sender_role === 'admin' ? 'bg-dark' : 'bg-secondary'} ms-1">${esc(r.sender_role)}</span></strong>
+              <span class="text-muted">${formatDate(r.created_at)}</span>
+            </div>
+            <div class="small">${esc(r.message)}</div>
+          </div>`).join('')
+      : '<div class="text-muted small py-2">No replies yet.</div>';
+
+    document.getElementById('atmBody').innerHTML = `
+      ${ownerInfo}
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        ${adminStatusBadge(t.status)}
+        <span class="small text-muted">Submitted ${formatDate(t.created_at)}</span>
+      </div>
+      <div class="p-3 rounded-3 bg-light border mb-3">
+        <div class="small fw-bold text-muted mb-1">User Query</div>
+        <div class="small">${esc(t.message)}</div>
+        ${attachHtml}
+      </div>
+      <h6 class="fw-bold small text-uppercase text-muted mb-2">Reply Thread</h6>
+      ${repliesHtml}`;
+  } catch (err) {
+    document.getElementById('atmBody').innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+  }
+}
+
+async function sendAdminReply(e) {
+  e.preventDefault();
+  if (!currentAdminTicketId) return;
+  try {
+    const res = await api(`/api/admin/support/tickets/${currentAdminTicketId}/reply`, {
+      method: 'POST',
+      body: {
+        message: document.getElementById('atmReplyMsg').value,
+        status: document.getElementById('atmReplyStatus').value
+      }
+    });
+    document.getElementById('atmReplyMsg').value = '';
+    showToast(res.message, 'success');
+    await Promise.all([refreshAdminTicketModal(), loadAdminTickets()]);
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function quickStatus(newStatus) {
+  if (!currentAdminTicketId) return;
+  try {
+    const res = await api(`/api/admin/support/tickets/${currentAdminTicketId}/status`, {
+      method: 'POST',
+      body: { status: newStatus }
+    });
+    showToast(res.message, 'success');
+    await Promise.all([refreshAdminTicketModal(), loadAdminTickets()]);
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadAdminTickets);
+</script>
+{% endblock %}

@@ -1,0 +1,6 @@
+[{"task_id":"T101","name":"Process Payment","priority":1,"description":"Settle pending card transaction"},
+{"task_id":"T102","name":"Send Invoice Email","priority":3,"description":"Monthly invoice batch"},
+{"task_id":"T103","name":"Database Backup","priority":2,"description":"Nightly snapshot"},
+{"task_id":"T104","name":"Generate Report","priority":4,"description":"Weekly analytics"},
+{"task_id":"T105","name":"Clean Temp Files","priority":5,"description":"Housekeeping"},
+{"task_id":"T106","name":"Security Patch","priority":1,"description":"Apply CVE fix"}]

@@ -1,0 +1,391 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}My Dashboard – TaskFlow{% endblock %}
+{% block breadcrumb %}My Dashboard{% endblock %}
+
+{% block page_content %}
+<!-- Personal Productivity Welcome Banner -->
+<div class="tf-user-hero p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <div class="small fw-semibold text-uppercase" style="color:#5EEAD4;letter-spacing:0.06em;">
+      <i class="fa-solid fa-sparkles me-1"></i> Personal Priority Workspace
+    </div>
+    <h3 class="fw-bold text-white mb-1 mt-1">Welcome back, {{ current_user.full_name }}!</h3>
+    <p class="text-white-50 small mb-0">
+      You have <strong class="text-white" id="heroPending">{{ data.pending }}</strong> pending task(s) in your personal min-heap queue.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-light fw-semibold" id="dashExtractBtn" onclick="quickExtract()">
+      <i class="fa-solid fa-play me-1 text-success"></i> Execute Next Task
+    </button>
+    <a href="{{ url_for('user.add_task_page') }}" class="btn btn-teal">
+      <i class="fa-solid fa-plus me-1"></i> Add New Task
+    </a>
+  </div>
+</div>
+
+<!-- 6 Required Personal User KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Total Tasks</span>
+        <span class="tf-kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-layer-group"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiTotal">{{ data.total }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Pending Tasks</span>
+        <span class="tf-kpi-icon bg-warning-subtle text-warning"><i class="fa-regular fa-clock"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiPending">{{ data.pending }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Completed Tasks</span>
+        <span class="tf-kpi-icon bg-success-subtle text-success"><i class="fa-solid fa-check-double"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiCompleted">{{ data.completed }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Critical Tasks</span>
+        <span class="tf-kpi-icon bg-danger-subtle text-danger"><i class="fa-solid fa-fire"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiCritical">{{ data.critical }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Insert Operations</span>
+        <span class="tf-kpi-icon" style="background:rgba(13,148,136,0.12);color:#0D9488;"><i class="fa-solid fa-arrow-down-short-wide"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiInserts">{{ data.inserts }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="tf-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="tf-kpi-label">My Extraction Operations</span>
+        <span class="tf-kpi-icon" style="background:rgba(16,185,129,0.14);color:#10B981;"><i class="fa-solid fa-bolt"></i></span>
+      </div>
+      <div class="tf-kpi-value" id="kpiExtracts">{{ data.extracts }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Productivity Workspace Split Layout -->
+<div class="row g-4">
+  <!-- Left Main Focus Column -->
+  <div class="col-lg-7 d-flex flex-column gap-4">
+    <!-- My Upcoming Task -->
+    <div class="tf-card p-4 border-start border-4" style="border-left-color:#10B981 !important;">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-bullseye me-2 text-success"></i>My Upcoming Task (Heap Root)</h6>
+        <span class="badge bg-success-subtle text-success" id="schedStatus">{{ data.status }}</span>
+      </div>
+      <div id="nextTaskBox">
+        {% if data.next_task %}
+          <div class="p-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="font-mono small fw-bold text-muted">{{ data.next_task.task_id }}</span>
+                <span class="priority-badge p{{ data.next_task.priority }}">P{{ data.next_task.priority }} · {{ data.next_task.label }}</span>
+                <span class="small text-muted">Arrival #{{ data.next_task.arrival_order }}</span>
+              </div>
+              <h5 class="fw-bold mb-1">{{ data.next_task.name }}</h5>
+              <p class="small text-muted mb-0">{{ data.next_task.description or 'Ready for immediate execution.' }}</p>
+            </div>
+            <button class="btn btn-teal btn-sm" onclick="quickExtract()">
+              <i class="fa-solid fa-check me-1"></i> Execute Now
+            </button>
+          </div>
+        {% else %}
+          <div class="tf-empty py-3">
+            <div class="tf-empty-icon"><i class="fa-regular fa-face-smile"></i></div>
+            <div class="fw-semibold text-dark">All caught up!</div>
+            <p class="small mb-0">Add a task using the Quick Add panel to start scheduling.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- My Heap Visualization Preview -->
+    <div class="tf-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-diagram-project me-2" style="color:#0D9488;"></i>My Heap Visualization Preview</h6>
+        <a href="{{ url_for('user.heap_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">Full Interactive Heap &rarr;</a>
+      </div>
+      <div id="dashHeapArray" class="d-flex flex-wrap gap-1 mb-2"></div>
+      <div style="overflow-x:auto;">
+        <svg id="dashHeapSvg" height="120"></svg>
+      </div>
+    </div>
+
+    <!-- My Recent Tasks -->
+    <div class="tf-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-list-check me-2" style="color:#0D9488;"></i>My Recent Tasks</h6>
+        <a href="{{ url_for('user.tasks_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">View All Tasks &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table tf-table table-sm">
+          <thead><tr><th>ID</th><th>Task Name</th><th>Priority</th><th>Arrival</th><th>Status</th></tr></thead>
+          <tbody id="myRecentTasksBody">
+            {% for t in data.recent_pending %}
+              <tr>
+                <td class="font-mono fw-semibold">{{ t.task_id }}</td>
+                <td>{{ t.name }}</td>
+                <td><span class="priority-badge p{{ t.priority }}">P{{ t.priority }} · {{ t.label }}</span></td>
+                <td class="font-mono">#{{ t.arrival_order }}</td>
+                <td><span class="status-badge status-pending">pending</span></td>
+              </tr>
+            {% endfor %}
+            {% for t in data.recent[:3] %}
+              <tr>
+                <td class="font-mono fw-semibold">{{ t.task_id }}</td>
+                <td>{{ t.name }}</td>
+                <td><span class="priority-badge p{{ t.priority }}">P{{ t.priority }} · {{ t.label }}</span></td>
+                <td class="font-mono">#{{ t.arrival_order }}</td>
+                <td><span class="status-badge status-completed">completed</span></td>
+              </tr>
+            {% endfor %}
+            {% if not data.recent_pending and not data.recent %}
+              <tr><td colspan="5" class="text-center text-muted py-4 small">No personal tasks recorded yet.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Action & Insights Column -->
+  <div class="col-lg-5 d-flex flex-column gap-4">
+    <!-- Quick Add Task -->
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-circle-plus me-2 text-success"></i>Quick Add Task</h6>
+      <form id="quickAddForm" onsubmit="submitQuickAdd(event)">
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            <input id="qaTaskId" class="form-control form-control-sm font-mono" placeholder="ID (T101)" required>
+          </div>
+          <div class="col-8">
+            <input id="qaName" class="form-control form-control-sm" placeholder="Task title..." required>
+          </div>
+        </div>
+        <div class="mb-2">
+          <select id="qaPriority" class="form-select form-select-sm">
+            <option value="1">1 – Critical (Highest Priority)</option>
+            <option value="2">2 – High Priority</option>
+            <option value="3" selected>3 – Medium Priority</option>
+            <option value="4">4 – Low Priority</option>
+            <option value="5">5 – Very Low Priority</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <input id="qaDesc" class="form-control form-control-sm" placeholder="Short description (optional)">
+        </div>
+        <button type="submit" class="btn btn-teal btn-sm w-100" id="qaSubmitBtn">
+          <i class="fa-solid fa-arrow-right-to-bracket me-1"></i> Insert into My Queue
+        </button>
+      </form>
+    </div>
+
+    <!-- My Task Priority Distribution -->
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie me-2" style="color:#0D9488;"></i>My Task Priority Distribution</h6>
+      <div style="height:190px;"><canvas id="priorityChart"></canvas></div>
+    </div>
+
+    <!-- My Algorithm Statistics -->
+    <div class="tf-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-microchip me-2" style="color:#0D9488;"></i>My Algorithm Statistics</h6>
+        <span class="badge {{ 'bg-success-subtle text-success' if data.invariant_ok else 'bg-danger-subtle text-danger' }}" id="invBadge">
+          Invariant: {{ 'Valid' if data.invariant_ok else 'Error' }}
+        </span>
+      </div>
+      <div class="row g-2 text-center mb-2">
+        <div class="col-6">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Avg Insert</div>
+            <div class="fw-bold font-mono" id="avgIns">{{ '%.2f'|format(data.avg_insert_us) }} µs</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Avg Extract</div>
+            <div class="fw-bold font-mono" id="avgExt">{{ '%.2f'|format(data.avg_extract_us) }} µs</div>
+          </div>
+        </div>
+      </div>
+      <div class="small text-muted d-flex justify-content-between">
+        <span>Engine: <code>heapq</code> Min-Heap</span>
+        <span>Complexity: <strong>O(log n)</strong></span>
+      </div>
+    </div>
+
+    <!-- My Personal Activity -->
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left me-2" style="color:#0D9488;"></i>My Personal Activity</h6>
+      <div id="recentActivityBox">
+        {% if data.recent_activity %}
+          <div class="list-group list-group-flush">
+            {% for act in data.recent_activity[:5] %}
+              <div class="list-group-item px-0 py-2 small">
+                <div class="d-flex justify-content-between">
+                  <span class="fw-semibold">{{ act.action.replace('_', ' ') }}</span>
+                  <span class="text-muted">{{ act.timestamp[11:16] if act.timestamp else '' }}</span>
+                </div>
+                <div class="text-muted text-truncate">{{ act.details }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center text-muted small py-3">No personal activity yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const initialDist = {{ data.distribution | tojson }};
+let distChart = null;
+
+function renderChart(dist) {
+  const ctx = document.getElementById('priorityChart');
+  if (!ctx) return;
+  const values = [dist['1'] || 0, dist['2'] || 0, dist['3'] || 0, dist['4'] || 0, dist['5'] || 0];
+  if (distChart) distChart.destroy();
+  distChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['P1', 'P2', 'P3', 'P4', 'P5'],
+      datasets: [{
+        label: 'My Pending Tasks',
+        data: values,
+        backgroundColor: ['#EF4444', '#F97316', '#EAB308', '#3B82F6', '#64748B'],
+        borderRadius: 8,
+        barThickness: 26
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+async function refreshWorkspace() {
+  const [d, h] = await Promise.all([api('/api/dashboard'), api('/api/heap')]);
+  document.getElementById('heroPending').textContent = d.pending;
+  document.getElementById('kpiTotal').textContent = d.total;
+  document.getElementById('kpiPending').textContent = d.pending;
+  document.getElementById('kpiCompleted').textContent = d.completed;
+  document.getElementById('kpiCritical').textContent = d.critical;
+  document.getElementById('kpiInserts').textContent = d.inserts;
+  document.getElementById('kpiExtracts').textContent = d.extracts;
+  document.getElementById('avgIns').textContent = d.avg_insert_us.toFixed(2) + ' µs';
+  document.getElementById('avgExt').textContent = d.avg_extract_us.toFixed(2) + ' µs';
+  document.getElementById('schedStatus').textContent = d.status;
+  renderChart(d.distribution);
+  renderHeapTree(document.getElementById('dashHeapSvg'), document.getElementById('dashHeapArray'), h.array, null, true);
+
+  const box = document.getElementById('nextTaskBox');
+  if (d.next_task) {
+    const t = d.next_task;
+    box.innerHTML = `
+      <div class="p-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="font-mono small fw-bold text-muted">${esc(t.task_id)}</span>
+            ${priorityBadge(t.priority, t.label)}
+            <span class="small text-muted">Arrival #${t.arrival_order}</span>
+          </div>
+          <h5 class="fw-bold mb-1">${esc(t.name)}</h5>
+          <p class="small text-muted mb-0">${esc(t.description || 'Ready for immediate execution.')}</p>
+        </div>
+        <button class="btn btn-teal btn-sm" onclick="quickExtract()"><i class="fa-solid fa-check me-1"></i> Execute Now</button>
+      </div>`;
+  } else {
+    box.innerHTML = `<div class="tf-empty py-3"><div class="tf-empty-icon"><i class="fa-regular fa-face-smile"></i></div><div class="fw-semibold text-dark">All caught up!</div><p class="small mb-0">Add a task using the Quick Add panel to start scheduling.</p></div>`;
+  }
+
+  const tbody = document.getElementById('myRecentTasksBody');
+  const combined = [...(d.recent_pending || []), ...(d.recent || []).slice(0, 3)];
+  tbody.innerHTML = combined.length ? combined.map(t => `
+    <tr>
+      <td class="font-mono fw-semibold">${esc(t.task_id)}</td>
+      <td>${esc(t.name)}</td>
+      <td>${priorityBadge(t.priority, t.label)}</td>
+      <td class="font-mono">#${t.arrival_order}</td>
+      <td><span class="status-badge status-${esc(t.status)}">${esc(t.status)}</span></td>
+    </tr>`).join('') : '<tr><td colspan="5" class="text-center text-muted py-4 small">No personal tasks recorded yet.</td></tr>';
+
+  const actBox = document.getElementById('recentActivityBox');
+  if (d.recent_activity && d.recent_activity.length) {
+    actBox.innerHTML = '<div class="list-group list-group-flush">' + d.recent_activity.slice(0, 5).map(a => `
+      <div class="list-group-item px-0 py-2 small">
+        <div class="d-flex justify-content-between"><span class="fw-semibold">${esc(a.action.replaceAll('_', ' '))}</span><span class="text-muted">${formatDate(a.timestamp)}</span></div>
+        <div class="text-muted text-truncate">${esc(a.details)}</div>
+      </div>`).join('') + '</div>';
+  }
+}
+
+async function submitQuickAdd(e) {
+  e.preventDefault();
+  const btn = document.getElementById('qaSubmitBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/tasks', {
+      method: 'POST',
+      body: {
+        task_id: document.getElementById('qaTaskId').value,
+        name: document.getElementById('qaName').value,
+        priority: document.getElementById('qaPriority').value,
+        description: document.getElementById('qaDesc').value
+      }
+    });
+    showToast(`Added ${res.task.task_id} to your queue (heappush, O(log n))`, 'success');
+    document.getElementById('quickAddForm').reset();
+    await refreshWorkspace();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function quickExtract() {
+  const btn = document.getElementById('dashExtractBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/tasks/extract', { method: 'POST' });
+    showToast(res.task ? `Executed ${res.task.task_id} – ${res.task.name}` : (res.message || 'Queue is empty.'), res.task ? 'success' : 'info');
+    await refreshWorkspace();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderChart(initialDist);
+  api('/api/heap').then(h => renderHeapTree(document.getElementById('dashHeapSvg'), document.getElementById('dashHeapArray'), h.array, null, true)).catch(() => {});
+});
+</script>
+{% endblock %}

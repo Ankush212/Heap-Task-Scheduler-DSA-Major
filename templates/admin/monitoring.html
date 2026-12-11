@@ -1,0 +1,89 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Scheduler Monitoring – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Scheduler Monitoring{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Scheduler Monitoring</h3>
+    <p class="text-muted small mb-0">Live inspection of every user's isolated binary min-heap queue and invariant status.</p>
+  </div>
+  <span class="badge {{ 'bg-success-subtle text-success border border-success-subtle' if overview.health.all_heaps_invariant_ok else 'bg-danger-subtle text-danger' }} px-3 py-2">
+    <i class="fa-solid fa-shield-check me-1"></i>
+    {{ 'All User Heap Invariants Valid' if overview.health.all_heaps_invariant_ok else 'Invariant Check Failed' }}
+  </span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Active User Queues</div>
+      <div class="tf-kpi-value mt-1">{{ overview.health.isolated_queues_active }} / {{ overview.health.total_queues }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Pending Platform Tasks</div>
+      <div class="tf-kpi-value text-warning mt-1">{{ overview.cards.pending_tasks }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Total Insert Ops</div>
+      <div class="tf-kpi-value mt-1" style="color:#0D9488;">{{ overview.cards.total_inserts }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="tf-admin-kpi">
+      <div class="tf-kpi-label">Total Extract Ops</div>
+      <div class="tf-kpi-value text-success mt-1">{{ overview.cards.total_extracts }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="tf-admin-panel">
+  <div class="tf-admin-panel-head">
+    <span><i class="fa-solid fa-layer-group me-2 text-success"></i>Per-User Isolated Heap Queues</span>
+    <span class="small text-muted">Each user maintains a separate (priority, arrival_order) min-heap</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Account Status</th>
+          <th>Pending Depth</th>
+          <th>Completed</th>
+          <th>Inserts / Extracts</th>
+          <th>Heap Root (Next)</th>
+          <th>Invariant</th>
+          <th>Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in per_user_queues %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ q.full_name }}</div>
+              <div class="small text-muted font-mono">@{{ q.username }} ({{ q.role }})</div>
+            </td>
+            <td><span class="status-badge {{ 'status-active' if q.is_active else 'status-inactive' }}">{{ 'Active' if q.is_active else 'Inactive' }}</span></td>
+            <td class="font-mono fw-bold">{{ q.pending }}</td>
+            <td class="font-mono">{{ q.completed }}</td>
+            <td class="font-mono small">{{ q.insert_ops }} / {{ q.extract_ops }}</td>
+            <td class="small font-mono">
+              {% if q.next_task %}
+                {{ q.next_task.task_id }} (P{{ q.next_task.priority }} #{{ q.next_task.arrival }})
+              {% else %}
+                <span class="text-muted">Idle</span>
+              {% endif %}
+            </td>
+            <td><span class="badge {{ 'bg-success-subtle text-success' if q.invariant_ok else 'bg-danger-subtle text-danger' }}">{{ 'OK' if q.invariant_ok else 'Broken' }}</span></td>
+            <td><a href="{{ url_for('admin.tasks_page', user_id=q.id) }}" class="btn btn-sm btn-soft">View Queue</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

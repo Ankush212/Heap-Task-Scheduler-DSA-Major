@@ -1,0 +1,91 @@
+{% extends "layouts/base.html" %}
+
+{% block root_content %}
+<div class="tf-shell tf-user-shell" id="tfShell">
+  <div class="tf-backdrop" id="tfBackdrop"></div>
+
+  {% include "layouts/_user_sidebar.html" %}
+
+  <div class="tf-main-wrap">
+    <header class="tf-topbar tf-user-topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button class="tf-icon-btn" id="tfSidebarToggle" type="button" title="Toggle sidebar">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <nav class="tf-breadcrumb" aria-label="Breadcrumb">
+          <a href="{{ url_for('user.dashboard') }}">My Workspace</a>
+          <i class="fa-solid fa-chevron-right" style="font-size:0.65rem"></i>
+          <span class="current">{% block breadcrumb %}My Dashboard{% endblock %}</span>
+        </nav>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('user.add_task_page') }}" class="btn btn-sm btn-teal d-none d-sm-inline-flex align-items-center gap-1">
+          <i class="fa-solid fa-plus"></i> New Task
+        </a>
+
+        <!-- Personal Notifications Dropdown -->
+        <div class="dropdown">
+          <button class="tf-icon-btn" id="tfNotifBtn" data-bs-toggle="dropdown" aria-expanded="false"
+                  data-mode="user-notifications" data-endpoint="{{ url_for('user.api_notifications') }}" title="Notifications">
+            <i class="fa-regular fa-bell"></i>
+            <span id="tfUnreadBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size:0.62rem;">0</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" style="width:310px;border-radius:14px;overflow:hidden;">
+            <div class="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center">
+              <span class="fw-bold small">Notifications</span>
+              <a href="{{ url_for('user.notifications_page') }}" class="small fw-semibold text-decoration-none" style="color:#0D9488;">View All</a>
+            </div>
+            <div id="tfNotifList" style="max-height:280px;overflow-y:auto;">
+              <div class="text-muted small text-center py-3">Loading notifications...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Profile Dropdown -->
+        <div class="dropdown">
+          <button class="btn btn-light border d-flex align-items-center gap-2 rounded-pill px-2 py-1" data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="tf-avatar" style="width:28px;height:28px;font-size:0.75rem;">{{ current_user.full_name[:2]|upper }}</div>
+            <span class="d-none d-md-inline small fw-semibold">{{ current_user.username }}</span>
+            <i class="fa-solid fa-chevron-down text-muted" style="font-size:0.7rem;"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2" style="min-width:215px;border-radius:14px;">
+            <li class="px-3 py-2 border-bottom">
+              <div class="fw-bold small">{{ current_user.full_name }}</div>
+              <div class="text-muted" style="font-size:0.75rem;">{{ current_user.email }}</div>
+            </li>
+            <li><a class="dropdown-item py-2" href="{{ url_for('user.profile_page') }}"><i class="fa-regular fa-user me-2 text-muted"></i>My Profile</a></li>
+            <li><a class="dropdown-item py-2" href="{{ url_for('user.settings_page') }}"><i class="fa-solid fa-gear me-2 text-muted"></i>Settings</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="POST" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="dropdown-item py-2 text-danger">
+                  <i class="fa-solid fa-right-from-bracket me-2"></i>Sign Out
+                </button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="p-3 p-md-4 flex-grow-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mb-3">
+            {% for cat, msg in messages %}
+              <div class="alert alert-{{ cat }} alert-dismissible fade show border-0 shadow-sm rounded-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block page_content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

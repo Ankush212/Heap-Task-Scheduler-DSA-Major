@@ -1,0 +1,88 @@
+{% extends "layouts/base.html" %}
+{% block title %}Create Account – TaskFlow{% endblock %}
+{% block body_class %}tf-auth-bg{% endblock %}
+
+{% block root_content %}
+<div class="container py-5 min-vh-100 d-flex align-items-center justify-content-center">
+  <div class="col-12 col-md-9 col-lg-6 col-xl-5">
+    <div class="text-center mb-4">
+      <a href="{{ url_for('auth.landing') }}"
+        class="text-decoration-none d-inline-flex align-items-center gap-2 text-white">
+        <span class="tf-brand-icon"><i class="fa-solid fa-layer-group"></i></span>
+        <span class="fs-4 fw-bold">TaskFlow</span>
+      </a>
+    </div>
+
+    <div class="tf-auth-card p-4 p-md-5">
+      <h4 class="fw-bold mb-1" style="color:#101B2B;">Create your workspace</h4>
+      <p class="text-muted small mb-4">Get your personal heap-based priority scheduler in seconds.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }} py-2 small rounded-3">{{ msg }}</div>
+      {% endfor %}
+      {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.signup') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="full_name">Full Name</label>
+          <input type="text" class="form-control" id="full_name" name="full_name" value="{{ form_data.full_name }}"
+            placeholder="Ankush Yadav" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="username">Username</label>
+          <input type="text" class="form-control" id="username" name="username" value="{{ form_data.username }}"
+            placeholder="ankush_yadav" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="email">Email Address</label>
+          <input type="email" class="form-control" id="email" name="email" value="{{ form_data.email }}"
+            placeholder="ankush@example.com" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="password">Password</label>
+          <input type="password" class="form-control" id="password" name="password"
+            placeholder="Minimum 8 chars with letter & number" required oninput="checkStrength(this.value)">
+          <div class="progress mt-2" style="height:5px;">
+            <div id="pwBar" class="progress-bar" style="width:0%"></div>
+          </div>
+          <div id="pwHint" class="form-text small">Use at least 8 characters including letters and numbers.</div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold" for="confirm_password">Confirm Password</label>
+          <input type="password" class="form-control" id="confirm_password" name="confirm_password"
+            placeholder="Repeat password" required>
+        </div>
+        <button type="submit" class="btn btn-teal w-100 py-2">
+          <i class="fa-solid fa-user-plus me-2"></i>Create Account
+        </button>
+      </form>
+
+      <div class="text-center mt-4 pt-3 border-top small text-muted">
+        Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none"
+          style="color:#0D9488;">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function checkStrength(v) {
+    let score = 0;
+    if (v.length >= 8) score += 25;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score += 25;
+    if (/\d/.test(v)) score += 25;
+    if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) score += 25;
+    const bar = document.getElementById('pwBar');
+    const hint = document.getElementById('pwHint');
+    bar.style.width = score + '%';
+    bar.className = 'progress-bar ' + (score < 50 ? 'bg-danger' : score < 75 ? 'bg-warning' : 'bg-success');
+    hint.textContent = score < 50 ? 'Weak: include >= 8 characters, letters, and numbers.' : score < 75 ? 'Fair password strength.' : 'Strong password.';
+  }
+</script>
+{% endblock %}

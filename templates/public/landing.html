@@ -1,0 +1,183 @@
+{% extends "layouts/base.html" %}
+{% block title %}TaskFlow – Intelligent Priority Scheduler{% endblock %}
+
+{% block root_content %}
+<div style="background:#101B2B;color:#FFFFFF;" class="min-vh-100 d-flex flex-column">
+  <!-- Public Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark py-3 border-bottom border-white border-opacity-10">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{{ url_for('auth.landing') }}">
+        <span class="tf-brand-icon" style="width:36px;height:36px;"><i class="fa-solid fa-layer-group"></i></span>
+        <span>TaskFlow</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#pubNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="pubNav">
+        <ul class="navbar-nav me-auto ms-lg-4 gap-lg-2">
+          <li class="nav-item"><a class="nav-link text-light" href="#architecture">DSA Engine</a></li>
+          <li class="nav-item"><a class="nav-link text-light" href="#complexity">Complexity</a></li>
+          <li class="nav-item"><a class="nav-link text-light" href="#security">Security</a></li>
+        </ul>
+        <div class="d-flex gap-2 mt-3 mt-lg-0">
+          {% if current_user.is_authenticated %}
+            <a href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('user.dashboard') }}" class="btn btn-teal">
+              <i class="fa-solid fa-gauge-high me-1"></i> Open Dashboard
+            </a>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light rounded-3 px-3">Sign In</a>
+            <a href="{{ url_for('auth.signup') }}" class="btn btn-teal px-3">Get Started</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="py-5 my-lg-4">
+    <div class="container">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+          <span class="badge rounded-pill px-3 py-2 mb-3" style="background:rgba(16,185,129,0.16);color:#10B981;border:1px solid rgba(16,185,129,0.3);">
+            <i class="fa-solid fa-bolt me-1"></i> DSA Case Study #55 · Binary Min-Heap Engine
+          </span>
+          <h1 class="display-5 fw-bold mb-3" style="letter-spacing:-0.03em;line-height:1.15;">
+            Intelligent Priority Scheduling at <span style="color:#10B981;">O(log n)</span> Scale
+          </h1>
+          <p class="lead text-secondary mb-4" style="color:#94A3B8 !important;">
+            TaskFlow combines Python's deterministic <code>heapq</code> priority queue with strict FIFO tie-breaking, real-time heap tree visualization, isolated multi-user workspaces, and reproducible algorithm benchmarking.
+          </p>
+          <div class="d-flex flex-wrap gap-3">
+            {% if current_user.is_authenticated %}
+              <a href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('user.dashboard') }}" class="btn btn-teal btn-lg px-4">
+                Go to Workspace <i class="fa-solid fa-arrow-right ms-2"></i>
+              </a>
+            {% else %}
+              <a href="{{ url_for('auth.signup') }}" class="btn btn-teal btn-lg px-4">
+                Create Free Account <i class="fa-solid fa-arrow-right ms-2"></i>
+              </a>
+              <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">
+                Sign In
+              </a>
+            {% endif %}
+          </div>
+          <div class="row g-3 mt-4 pt-3 border-top border-white border-opacity-10">
+            <div class="col-4">
+              <div class="h4 fw-bold mb-0 text-white">O(log n)</div>
+              <small style="color:#94A3B8;">Heap Insert &amp; Extract</small>
+            </div>
+            <div class="col-4">
+              <div class="h4 fw-bold mb-0" style="color:#10B981;">O(1)</div>
+              <small style="color:#94A3B8;">Next-Task Peek</small>
+            </div>
+            <div class="col-4">
+              <div class="h4 fw-bold mb-0 text-white">FIFO</div>
+              <small style="color:#94A3B8;">Equal-Priority Tie Break</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Preview Card -->
+        <div class="col-lg-6">
+          <div class="p-4 rounded-4 border border-white border-opacity-10" style="background:#17263A;box-shadow:0 24px 50px rgba(0,0,0,0.4);">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="small fw-semibold text-uppercase" style="color:#10B981;letter-spacing:0.06em;">
+                <i class="fa-solid fa-diagram-project me-1"></i> Min-Heap Scheduling Key
+              </span>
+              <code class="small px-2 py-1 rounded" style="background:#101B2B;color:#5EEAD4;">(priority, arrival_order)</code>
+            </div>
+            <div class="d-flex flex-column gap-2">
+              <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background:#101B2B;border-left:4px solid #EF4444;">
+                <div>
+                  <div class="fw-bold small">T101 · Process Payment</div>
+                  <div class="text-secondary" style="font-size:0.76rem;color:#94A3B8 !important;">Root Node [0] · Next to Execute</div>
+                </div>
+                <span class="priority-badge p1">P1 · Critical #1</span>
+              </div>
+              <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background:#101B2B;border-left:4px solid #EF4444;">
+                <div>
+                  <div class="fw-bold small">T106 · Security Patch</div>
+                  <div class="text-secondary" style="font-size:0.76rem;color:#94A3B8 !important;">Left Child [1] · Preserves Arrival #2</div>
+                </div>
+                <span class="priority-badge p1">P1 · Critical #2</span>
+              </div>
+              <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background:#101B2B;border-left:4px solid #F97316;">
+                <div>
+                  <div class="fw-bold small">T103 · Database Backup</div>
+                  <div class="text-secondary" style="font-size:0.76rem;color:#94A3B8 !important;">Right Child [2] · Nightly Snapshot</div>
+                </div>
+                <span class="priority-badge p2">P2 · High #3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Cards -->
+  <section id="architecture" class="py-5 bg-white text-dark">
+    <div class="container">
+      <div class="text-center mb-5">
+        <span class="text-uppercase fw-bold small" style="color:#0D9488;letter-spacing:0.08em;">Platform Architecture</span>
+        <h2 class="fw-bold mt-1" style="color:#101B2B;">Built for Precision Scheduling &amp; Multi-User Governance</h2>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="tf-card p-4 h-100">
+            <div class="tf-kpi-icon mb-3" style="background:rgba(13,148,136,0.12);color:#0D9488;"><i class="fa-solid fa-sitemap"></i></div>
+            <h5 class="fw-bold">Live Python Heap Visualization</h5>
+            <p class="text-muted small mb-0">Inspect the real backend <code>heapq</code> array, parent-child links, root invariant checks, and animated node insertions and extractions.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="tf-card p-4 h-100">
+            <div class="tf-kpi-icon mb-3" style="background:rgba(16,185,129,0.12);color:#10B981;"><i class="fa-solid fa-user-lock"></i></div>
+            <h5 class="fw-bold">Isolated User Queues &amp; RBAC</h5>
+            <p class="text-muted small mb-0">Each user operates an isolated SQLite-persisted min-heap queue, while administrators oversee system-wide metrics and user governance.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="tf-card p-4 h-100">
+            <div class="tf-kpi-icon mb-3" style="background:rgba(59,130,246,0.12);color:#3B82F6;"><i class="fa-solid fa-chart-area"></i></div>
+            <h5 class="fw-bold">Reproducible Benchmarking</h5>
+            <p class="text-muted small mb-0">Compare <code>HeapScheduler</code> against <code>ListScheduler</code> using seeded workloads, <code>tracemalloc</code> memory profiling, and CSV export.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Complexity Matrix -->
+      <div id="complexity" class="tf-card p-4 mt-5">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-5">
+            <h4 class="fw-bold mb-2">Asymptotic Complexity Guarantee</h4>
+            <p class="text-muted small mb-0">Lower priority numbers execute first (1 = Critical through 5 = Very Low). Equal-priority tasks maintain strict FIFO arrival order.</p>
+          </div>
+          <div class="col-lg-7">
+            <div class="table-responsive">
+              <table class="table tf-table">
+                <thead>
+                  <tr><th>Operation</th><th>Binary Min-Heap</th><th>Unsorted List</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="fw-semibold">Insert Task</td><td><span class="badge bg-success-subtle text-success">O(log n)</span></td><td>O(1) amortized</td></tr>
+                  <tr><td class="fw-semibold">Extract Next</td><td><span class="badge bg-success-subtle text-success">O(log n)</span></td><td><span class="badge bg-danger-subtle text-danger">O(n) scan</span></td></tr>
+                  <tr><td class="fw-semibold">Peek Minimum</td><td><span class="badge bg-success-subtle text-success">O(1)</span></td><td>O(n)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security Footer -->
+  <footer id="security" class="py-4 mt-auto" style="background:#0B1320;color:#94A3B8;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+      <div><strong class="text-white">TaskFlow</strong> – Intelligent Priority Scheduler · DSA Case Study 55</div>
+      <div>Werkzeug Hashing · Flask-Login Sessions · CSRF Protection · Terminal Mode (<code>python main.py</code>)</div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

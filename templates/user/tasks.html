@@ -1,0 +1,243 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}My Tasks – TaskFlow{% endblock %}
+{% block breadcrumb %}My Tasks{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">My Priority Queue</h3>
+    <p class="text-muted small mb-0">Tasks execute in strict <code>(priority, arrival_order)</code> order with FIFO tie-breaking.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-teal" id="extractBtn" onclick="extractNext()">
+      <i class="fa-solid fa-play me-1"></i> Extract Next Task
+    </button>
+    <button class="btn btn-outline-danger rounded-3" onclick="clearQueue()">
+      <i class="fa-regular fa-trash-can me-1"></i> Clear Queue
+    </button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Add Task Form Card -->
+  <div class="col-lg-4">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-plus-circle me-2 text-success"></i>Add Task to Heap</h6>
+      <form id="addTaskForm" onsubmit="addTask(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="task_id">Task ID</label>
+          <input id="task_id" class="form-control font-mono" placeholder="e.g. T101" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="name">Task Name</label>
+          <input id="name" class="form-control" placeholder="e.g. Database Backup" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="priority">Priority (1 = Highest)</label>
+          <select id="priority" class="form-select">
+            <option value="1">1 – Critical</option>
+            <option value="2">2 – High</option>
+            <option value="3" selected>3 – Medium</option>
+            <option value="4">4 – Low</option>
+            <option value="5">5 – Very Low</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="description">Description</label>
+          <textarea id="description" class="form-control" rows="3" placeholder="Task notes or execution instructions"></textarea>
+        </div>
+        <button type="submit" class="btn btn-teal w-100" id="addSubmitBtn">
+          <i class="fa-solid fa-arrow-right-to-bracket me-1"></i> Insert Task (O(log n))
+        </button>
+      </form>
+      <div class="small text-muted mt-3">
+        <i class="fa-solid fa-shield-check me-1 text-success"></i> Arrival order is assigned monotonically by the backend.
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Tasks Table Card -->
+  <div class="col-lg-8">
+    <div class="tf-card p-4">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Pending Tasks <span class="badge bg-light text-dark border ms-1" id="pendingBadge">0</span></h6>
+        <div class="d-flex flex-wrap gap-2">
+          <div class="input-group input-group-sm" style="width:220px;">
+            <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+            <input id="searchInput" class="form-control" placeholder="Search ID or name..." oninput="loadTasks()">
+          </div>
+          <select id="priorityFilter" class="form-select form-select-sm w-auto" onchange="loadTasks()">
+            <option value="">All Priorities</option>
+            <option value="1">1 – Critical</option>
+            <option value="2">2 – High</option>
+            <option value="3">3 – Medium</option>
+            <option value="4">4 – Low</option>
+            <option value="5">5 – Very Low</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="loadingState" class="text-center py-4 d-none">
+        <div class="spinner-border text-success spinner-border-sm me-2"></div>
+        <span class="small text-muted">Loading queue...</span>
+      </div>
+
+      <div class="table-responsive" id="tasksTableWrap">
+        <table class="table tf-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Task ID</th>
+              <th>Task Name</th>
+              <th>Priority</th>
+              <th>Arrival</th>
+              <th>Created</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="tasksBody"></tbody>
+        </table>
+      </div>
+
+      <div id="tasksEmpty" class="tf-empty d-none">
+        <div class="tf-empty-icon"><i class="fa-regular fa-clipboard"></i></div>
+        <h6 class="fw-bold text-dark">No pending tasks found</h6>
+        <p class="small mb-0">Insert a new task or adjust your search and priority filters.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Task Detail Modal -->
+<div class="modal fade" id="taskDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="tdTitle">Task Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="tdBody"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadTasks() {
+  const q = document.getElementById('searchInput').value;
+  const pr = document.getElementById('priorityFilter').value;
+  document.getElementById('loadingState').classList.remove('d-none');
+  try {
+    const d = await api(`/api/tasks?q=${encodeURIComponent(q)}&priority=${encodeURIComponent(pr)}`);
+    const tasks = d.tasks || [];
+    document.getElementById('pendingBadge').textContent = tasks.length;
+    document.getElementById('tasksEmpty').classList.toggle('d-none', tasks.length > 0);
+    document.getElementById('tasksTableWrap').classList.toggle('d-none', tasks.length === 0);
+
+    document.getElementById('tasksBody').innerHTML = tasks.map((t, idx) => `
+      <tr>
+        <td class="text-muted fw-semibold">${idx + 1}</td>
+        <td class="font-mono fw-semibold">${esc(t.task_id)}</td>
+        <td>
+          <div class="fw-semibold">${esc(t.name)}</div>
+          <div class="small text-muted text-truncate" style="max-width:220px;">${esc(t.description || '')}</div>
+        </td>
+        <td>${priorityBadge(t.priority, t.label)}</td>
+        <td class="font-mono">#${t.arrival_order}</td>
+        <td class="small text-muted">${formatDate(t.created_at)}</td>
+        <td>
+          <button class="btn btn-sm btn-soft" onclick="viewTask('${esc(t.task_id)}')">
+            <i class="fa-regular fa-eye"></i>
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    document.getElementById('loadingState').classList.add('d-none');
+  }
+}
+
+async function addTask(e) {
+  e.preventDefault();
+  const btn = document.getElementById('addSubmitBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/tasks', {
+      method: 'POST',
+      body: {
+        task_id: document.getElementById('task_id').value,
+        name: document.getElementById('name').value,
+        priority: document.getElementById('priority').value,
+        description: document.getElementById('description').value
+      }
+    });
+    showToast(`Added ${res.task.task_id} (arrival #${res.task.arrival_order}, ${res.complexity})`, 'success');
+    document.getElementById('addTaskForm').reset();
+    await loadTasks();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function extractNext() {
+  const btn = document.getElementById('extractBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/tasks/extract', { method: 'POST' });
+    if (res.task) {
+      showToast(`Extracted ${res.task.task_id} – ${res.task.name} (P${res.task.priority})`, 'success');
+    } else {
+      showToast(res.message || 'Queue is empty.', 'info');
+    }
+    await loadTasks();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function clearQueue() {
+  const ok = await confirmAction({
+    title: 'Clear Pending Queue',
+    message: 'This will permanently remove all pending tasks from your personal queue. Completed tasks remain in history.',
+    confirmText: 'Clear Queue',
+    confirmClass: 'btn-danger'
+  });
+  if (!ok) return;
+  try {
+    const res = await api('/api/tasks', { method: 'DELETE' });
+    showToast(`Cleared ${res.cleared} pending task(s).`, 'info');
+    await loadTasks();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function viewTask(taskId) {
+  try {
+    const d = await api(`/api/tasks/${encodeURIComponent(taskId)}`);
+    const t = d.task;
+    document.getElementById('tdTitle').textContent = `${t.task_id} · ${t.name}`;
+    document.getElementById('tdBody').innerHTML = `
+      <div class="mb-3">${priorityBadge(t.priority, t.label)} <span class="status-badge status-${t.status} ms-1">${esc(t.status)}</span></div>
+      <p class="small text-secondary">${esc(t.description || 'No description provided.')}</p>
+      <div class="row g-2 small bg-light p-3 rounded-3 border">
+        <div class="col-6"><span class="text-muted">Arrival Order:</span> <strong>#${t.arrival_order}</strong></div>
+        <div class="col-6"><span class="text-muted">User ID:</span> <strong>#${t.user_id}</strong></div>
+        <div class="col-12"><span class="text-muted">Created At:</span> <strong>${formatDate(t.created_at)}</strong></div>
+      </div>`;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('taskDetailModal')).show();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadTasks);
+</script>
+{% endblock %}

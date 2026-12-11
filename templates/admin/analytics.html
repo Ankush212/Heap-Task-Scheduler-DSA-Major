@@ -1,0 +1,66 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}System Analytics – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}System Analytics{% endblock %}
+
+{% block page_content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1" style="color:#101B2B;">System Analytics &amp; Audit Trail</h3>
+  <p class="text-muted small mb-0">Per-user isolated heap health verification and system-wide activity logs.</p>
+</div>
+
+<div class="tf-card p-4 mb-4">
+  <h6 class="fw-bold mb-3"><i class="fa-solid fa-layer-group me-2 text-success"></i>Isolated User Queue Health Matrix</h6>
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Status</th>
+          <th>Pending</th>
+          <th>Completed</th>
+          <th>Insert Ops</th>
+          <th>Extract Ops</th>
+          <th>Next Task</th>
+          <th>Heap Invariant</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in per_user_queues %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ q.full_name }}</div>
+              <div class="small text-muted">@{{ q.username }} ({{ q.role }})</div>
+            </td>
+            <td><span class="status-badge {{ 'status-active' if q.is_active else 'status-inactive' }}">{{ 'Active' if q.is_active else 'Inactive' }}</span></td>
+            <td><strong>{{ q.pending }}</strong></td>
+            <td>{{ q.completed }}</td>
+            <td>{{ q.insert_ops }}</td>
+            <td>{{ q.extract_ops }}</td>
+            <td class="small font-mono">{{ q.next_task.task_id ~ ' (P' ~ q.next_task.priority ~ ')' if q.next_task else '—' }}</td>
+            <td><span class="badge {{ 'bg-success-subtle text-success' if q.invariant_ok else 'bg-danger-subtle text-danger' }}">{{ 'Valid' if q.invariant_ok else 'Error' }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="tf-card p-4">
+  <h6 class="fw-bold mb-3"><i class="fa-solid fa-shield-halved me-2" style="color:#0D9488;"></i>Recent Audit Activity Logs</h6>
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for l in logs %}
+          <tr>
+            <td class="small text-muted text-nowrap">{{ l.timestamp[:19].replace('T', ' ') }}</td>
+            <td class="small font-mono">@{{ l.username }}</td>
+            <td><span class="badge bg-light text-dark border">{{ l.action }}</span></td>
+            <td class="small text-secondary">{{ l.details }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

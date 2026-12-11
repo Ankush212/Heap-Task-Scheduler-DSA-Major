@@ -1,0 +1,71 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Activity Logs – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Activity Logs{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">System Activity &amp; Audit Logs</h3>
+    <p class="text-muted small mb-0">Filterable trail of authentication events, scheduling operations, and administrative actions.</p>
+  </div>
+</div>
+
+<div class="tf-admin-panel">
+  <div class="tf-admin-panel-head flex-wrap gap-2">
+    <span><i class="fa-solid fa-clipboard-list me-2 text-primary"></i>Audit Event Stream <span class="badge bg-light text-dark border ms-1" id="logCount">0</span></span>
+    <div class="d-flex flex-wrap gap-2">
+      <input id="lq" class="form-control form-control-sm" style="width:200px;" placeholder="Search event or details..." oninput="loadLogs()">
+      <select id="lUser" class="form-select form-select-sm w-auto" onchange="loadLogs()">
+        <option value="">All Actors</option>
+        {% for u in users %}
+          <option value="{{ u.id }}">@{{ u.username }}</option>
+        {% endfor %}
+      </select>
+      <select id="lAction" class="form-select form-select-sm w-auto" onchange="loadLogs()">
+        <option value="">All Actions</option>
+        {% for act in actions %}
+          <option value="{{ act }}">{{ act }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table tf-table table-sm">
+      <thead><tr><th>ID</th><th>Timestamp</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody id="logsBody"></tbody>
+    </table>
+  </div>
+  <div id="logsEmpty" class="tf-empty d-none">
+    <div class="tf-empty-icon"><i class="fa-regular fa-clipboard"></i></div>
+    <div class="fw-semibold text-dark">No matching audit logs</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadLogs() {
+  const q = document.getElementById('lq').value;
+  const uid = document.getElementById('lUser').value;
+  const act = document.getElementById('lAction').value;
+  try {
+    const d = await api(`/api/admin/activity-logs?q=${encodeURIComponent(q)}&user_id=${encodeURIComponent(uid)}&action=${encodeURIComponent(act)}`);
+    const logs = d.logs || [];
+    document.getElementById('logCount').textContent = logs.length;
+    document.getElementById('logsEmpty').classList.toggle('d-none', logs.length > 0);
+    document.getElementById('logsBody').innerHTML = logs.map(l => `
+      <tr>
+        <td class="font-mono small text-muted">#${l.id}</td>
+        <td class="small text-muted text-nowrap">${formatDate(l.timestamp)}</td>
+        <td class="font-mono small">@${esc(l.username)}</td>
+        <td><span class="badge ${l.action.startsWith('ADMIN_') ? 'bg-dark text-white' : 'bg-light text-dark border'}">${esc(l.action)}</span></td>
+        <td class="small text-secondary">${esc(l.details)}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+document.addEventListener('DOMContentLoaded', loadLogs);
+</script>
+{% endblock %}

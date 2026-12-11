@@ -1,0 +1,34 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}System Settings – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
+
+{% block page_content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1" style="color:#101B2B;">System Configuration &amp; Security Posture</h3>
+  <p class="text-muted small mb-0">Read-only inspection of active database, SMTP mail delivery, and session security controls.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head"><span><i class="fa-solid fa-database me-2 text-success"></i>Database &amp; Engine</span></div>
+      <div class="p-4 small d-flex flex-column gap-3">
+        <div class="d-flex justify-content-between border-bottom pb-2"><span class="text-muted">Active Database</span><strong>{{ overview.health.database }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom pb-2"><span class="text-muted">Scheduler Core</span><strong>Python <code>heapq</code> + <code>ListScheduler</code></strong></div>
+        <div class="d-flex justify-content-between border-bottom pb-2"><span class="text-muted">Isolated Queues</span><strong>{{ overview.health.total_queues }} user workspace(s)</strong></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">CLI Admin Provisioning</span><code>flask --app app create-admin</code></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="tf-admin-panel h-100">
+      <div class="tf-admin-panel-head"><span><i class="fa-solid fa-shield-halved me-2 text-primary"></i>Security &amp; Mail Health</span></div>
+      <div class="p-4 small d-flex flex-column gap-3">
+        <div class="d-flex justify-content-between border-bottom pb-2"><span class="text-muted">CSRF Protection</span><strong class="text-success">{{ 'Enabled' if csrf_enabled else 'Disabled' }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom pb-2"><span class="text-muted">HTTPOnly Session Cookies</span><strong class="text-success">Enabled (SameSite=Lax)</strong></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Backend Mail Service</span><strong>{{ smtp_info.status }}</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

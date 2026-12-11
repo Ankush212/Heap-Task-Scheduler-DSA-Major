@@ -1,0 +1,68 @@
+<!-- Dedicated Personal User Sidebar (10 items) -->
+<aside class="tf-sidebar tf-user-sidebar">
+  <a class="tf-brand" href="{{ url_for('user.dashboard') }}">
+    <div class="tf-brand-icon"><i class="fa-solid fa-bolt"></i></div>
+    <div class="tf-brand-text">
+      <div class="tf-brand-title">TaskFlow</div>
+      <span class="tf-brand-sub">My Priority Workspace</span>
+    </div>
+  </a>
+
+  <nav class="tf-nav">
+    <div class="tf-nav-section-title">My Tasks</div>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.dashboard' else '' }}" href="{{ url_for('user.dashboard') }}">
+      <i class="fa-solid fa-house"></i><span class="tf-nav-label">My Dashboard</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.tasks_page' else '' }}" href="{{ url_for('user.tasks_page') }}">
+      <i class="fa-solid fa-list-ul"></i><span class="tf-nav-label">My Tasks</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.add_task_page' else '' }}" href="{{ url_for('user.add_task_page') }}">
+      <i class="fa-solid fa-circle-plus"></i><span class="tf-nav-label">Add New Task</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.completed_page' else '' }}" href="{{ url_for('user.completed_page') }}">
+      <i class="fa-solid fa-circle-check"></i><span class="tf-nav-label">Completed Tasks</span>
+    </a>
+
+    <div class="tf-nav-section-title">Scheduler Engine</div>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.heap_page' else '' }}" href="{{ url_for('user.heap_page') }}">
+      <i class="fa-solid fa-diagram-project"></i><span class="tf-nav-label">Heap Visualization</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.compare_page' else '' }}" href="{{ url_for('user.compare_page') }}">
+      <i class="fa-solid fa-scale-balanced"></i><span class="tf-nav-label">Algorithm Comparison</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.benchmarks_page' else '' }}" href="{{ url_for('user.benchmarks_page') }}">
+      <i class="fa-solid fa-gauge"></i><span class="tf-nav-label">My Benchmarks</span>
+    </a>
+
+    <div class="tf-nav-section-title">Personal</div>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.notifications_page' else '' }}" href="{{ url_for('user.notifications_page') }}">
+      <i class="fa-regular fa-bell"></i><span class="tf-nav-label">Notifications</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.support_page' else '' }}" href="{{ url_for('user.support_page') }}">
+      <i class="fa-solid fa-life-ring"></i><span class="tf-nav-label">Support</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.profile_page' else '' }}" href="{{ url_for('user.profile_page') }}">
+      <i class="fa-solid fa-user-circle"></i><span class="tf-nav-label">My Profile</span>
+    </a>
+    <a class="tf-nav-link {{ 'active' if request.endpoint == 'user.settings_page' else '' }}" href="{{ url_for('user.settings_page') }}">
+      <i class="fa-solid fa-gear"></i><span class="tf-nav-label">Settings</span>
+    </a>
+
+    <form method="POST" action="{{ url_for('auth.logout') }}" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="tf-nav-link text-danger-emphasis">
+        <i class="fa-solid fa-right-from-bracket text-danger"></i><span class="tf-nav-label text-danger">Logout</span>
+      </button>
+    </form>
+  </nav>
+
+  <div class="tf-sidebar-footer">
+    <div class="d-flex align-items-center gap-2">
+      <div class="tf-avatar">{{ current_user.full_name[:2]|upper }}</div>
+      <div class="tf-sidebar-footer-info overflow-hidden">
+        <div class="small fw-semibold text-white text-truncate">{{ current_user.full_name }}</div>
+        <span class="tf-role-pill tf-role-user">Personal Queue</span>
+      </div>
+    </div>
+  </div>
+</aside>

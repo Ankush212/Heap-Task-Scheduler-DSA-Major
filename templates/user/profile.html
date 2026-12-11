@@ -1,0 +1,109 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}My Profile – TaskFlow{% endblock %}
+{% block breadcrumb %}My Profile{% endblock %}
+
+{% block page_content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="tf-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="tf-avatar" style="width:56px;height:56px;font-size:1.2rem;">{{ current_user.full_name[:2]|upper }}</div>
+        <div>
+          <h5 class="fw-bold mb-0">{{ current_user.full_name }}</h5>
+          <div class="small text-muted">@{{ current_user.username }}</div>
+          <span class="tf-role-pill {{ 'tf-role-admin' if current_user.is_admin else 'tf-role-user' }} mt-1 d-inline-block">{{ current_user.role }}</span>
+        </div>
+      </div>
+
+      <div class="small bg-light p-3 rounded-3 border mb-3">
+        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Registered Email</span><strong>{{ current_user.email }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Member Since</span><strong>{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Pending / Completed Tasks</span><strong>{{ stats.pending }} / {{ stats.completed }}</strong></div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('user.settings_page') }}" class="btn btn-soft flex-grow-1">
+          <i class="fa-solid fa-gear me-1"></i> Account Settings
+        </a>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger"><i class="fa-solid fa-right-from-bracket me-1"></i> Logout</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7 d-flex flex-column gap-4">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Update Profile Information</h6>
+      <form onsubmit="updateProfile(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Full Name</label>
+          <input id="pfName" class="form-control" value="{{ current_user.full_name }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username (read-only)</label>
+          <input class="form-control bg-light" value="{{ current_user.username }}" disabled>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email Address</label>
+          <input id="pfEmail" type="email" class="form-control" value="{{ current_user.email }}" required>
+        </div>
+        <button type="submit" class="btn btn-teal">Save Changes</button>
+      </form>
+    </div>
+
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Change Password</h6>
+      <form onsubmit="changePassword(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Current Password</label>
+          <input id="cpOld" type="password" class="form-control" required>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input id="cpNew" type="password" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Confirm Password</label>
+            <input id="cpConfirm" type="password" class="form-control" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-navy">Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function updateProfile(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/user/profile', {
+      method: 'POST',
+      body: { full_name: document.getElementById('pfName').value, email: document.getElementById('pfEmail').value }
+    });
+    showToast(res.message, 'success');
+  } catch (err) { showToast(err.message, 'danger'); }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/user/password', {
+      method: 'POST',
+      body: {
+        current_password: document.getElementById('cpOld').value,
+        new_password: document.getElementById('cpNew').value,
+        confirm_password: document.getElementById('cpConfirm').value
+      }
+    });
+    showToast(res.message, 'success');
+    e.target.reset();
+  } catch (err) { showToast(err.message, 'danger'); }
+}
+</script>
+{% endblock %}

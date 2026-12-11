@@ -1,0 +1,97 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Algorithm Comparison – TaskFlow{% endblock %}
+{% block breadcrumb %}Algorithm Comparison{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">HeapScheduler vs ListScheduler</h3>
+    <p class="text-muted small mb-0">Live head-to-head execution on identical seeded datasets in Python.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <select id="cmpSize" class="form-select form-select-sm w-auto">
+      <option value="250">n = 250 tasks</option>
+      <option value="1000" selected>n = 1,000 tasks</option>
+      <option value="2000">n = 2,000 tasks</option>
+      <option value="4000">n = 4,000 tasks</option>
+    </select>
+    <button class="btn btn-teal" id="cmpBtn" onclick="runComparison()">
+      <i class="fa-solid fa-play me-1"></i> Run Live Comparison
+    </button>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="tf-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Execution Latency Comparison (ms)</h6>
+      <div style="height:260px;"><canvas id="cmpChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="tf-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Measured Metrics</h6>
+      <div id="cmpMetrics" class="text-muted small">Click <strong>Run Live Comparison</strong> to measure real Python timings.</div>
+    </div>
+  </div>
+</div>
+
+<div class="tf-card p-4">
+  <h6 class="fw-bold mb-3">Theoretical Complexity &amp; Workload Tradeoffs</h6>
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead><tr><th>Metric</th><th>HeapScheduler (<code>heapq</code>)</th><th>ListScheduler (unsorted list)</th></tr></thead>
+      <tbody>
+        <tr><td class="fw-semibold">Insertion Time</td><td>O(log n) — sift up</td><td>O(1) amortized — list append</td></tr>
+        <tr><td class="fw-semibold">Extraction Time</td><td>O(log n) — pop &amp; sift down</td><td>O(n) — full linear scan for minimum</td></tr>
+        <tr><td class="fw-semibold">Peek Next Task</td><td>O(1) — root element <code>store[0]</code></td><td>O(n) — full linear scan</td></tr>
+        <tr><td class="fw-semibold">Recommended Workload</td><td>Interleaved or extraction-heavy priority queues</td><td>Insert-only buffers or tiny queues (&lt; 20 tasks)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cmpChart = null;
+async function runComparison() {
+  const btn = document.getElementById('cmpBtn');
+  btn.disabled = true;
+  const n = Number(document.getElementById('cmpSize').value);
+  try {
+    const d = await api('/api/compare', { method: 'POST', body: { n } });
+    const h = d.results.heap, l = d.results.list;
+    document.getElementById('cmpMetrics').innerHTML = `
+      <div class="p-3 rounded-3 bg-light border mb-3">
+        <div class="d-flex justify-content-between mb-1"><span>Dataset Size (seed ${d.seed})</span><strong>${d.n} tasks</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span>Heap Insert / Extract</span><strong>${h.insert_ms.toFixed(2)} ms / ${h.extract_ms.toFixed(2)} ms</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span>List Insert / Extract</span><strong>${l.insert_ms.toFixed(2)} ms / ${l.extract_ms.toFixed(2)} ms</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span>List Elements Inspected</span><strong class="text-danger">${l.inspected.toLocaleString()}</strong></div>
+        <div class="d-flex justify-content-between"><span>InstrumentedHeap Comparisons</span><strong class="text-success">${d.instrumented_comparisons.toLocaleString()}</strong></div>
+      </div>
+      <div class="small text-secondary">Speedup on extraction: <strong>${(l.extract_ms / Math.max(h.extract_ms, 0.001)).toFixed(1)}x faster</strong> with HeapScheduler.</div>`;
+
+    const ctx = document.getElementById('cmpChart');
+    if (cmpChart) cmpChart.destroy();
+    cmpChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Insert (ms)', 'Extract (ms)', 'Total (ms)'],
+        datasets: [
+          { label: 'HeapScheduler', data: [h.insert_ms, h.extract_ms, h.total_ms], backgroundColor: '#0D9488', borderRadius: 6 },
+          { label: 'ListScheduler', data: [l.insert_ms, l.extract_ms, l.total_ms], backgroundColor: '#F97316', borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+    showToast(`Comparison completed for n=${d.n}`, 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.addEventListener('DOMContentLoaded', runComparison);
+</script>
+{% endblock %}

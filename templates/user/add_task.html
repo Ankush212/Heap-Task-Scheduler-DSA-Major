@@ -1,0 +1,91 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Add New Task – TaskFlow{% endblock %}
+{% block breadcrumb %}Add New Task{% endblock %}
+
+{% block page_content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="tf-card p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="fw-bold mb-1" style="color:#101B2B;">Add New Task</h4>
+          <p class="text-muted small mb-0">Insert a task into your isolated binary min-heap queue (<code>heappush</code>, O(log n)).</p>
+        </div>
+        <a href="{{ url_for('user.tasks_page') }}" class="btn btn-sm btn-soft">My Tasks</a>
+      </div>
+
+      <form id="newTaskForm" onsubmit="createTask(event)">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="ntId">Task ID</label>
+            <input id="ntId" class="form-control font-mono" placeholder="e.g. T205" required>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="ntName">Task Name</label>
+            <input id="ntName" class="form-control" placeholder="e.g. Deploy Security Patch" required>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="ntPriority">Priority Level (Lower Number = Higher Priority)</label>
+          <select id="ntPriority" class="form-select">
+            <option value="1">1 – Critical (Immediate Attention)</option>
+            <option value="2">2 – High</option>
+            <option value="3" selected>3 – Medium</option>
+            <option value="4">4 – Low</option>
+            <option value="5">5 – Very Low</option>
+          </select>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label small fw-semibold" for="ntDesc">Description</label>
+          <textarea id="ntDesc" class="form-control" rows="3" placeholder="Optional details about this task..."></textarea>
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-teal flex-grow-1" id="ntBtn">
+            <i class="fa-solid fa-circle-plus me-1"></i> Insert into Priority Heap
+          </button>
+          <a href="{{ url_for('user.heap_page') }}" class="btn btn-soft">View Heap</a>
+        </div>
+      </form>
+
+      <div id="ntResult" class="mt-4 d-none"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function createTask(e) {
+  e.preventDefault();
+  const btn = document.getElementById('ntBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/tasks', {
+      method: 'POST',
+      body: {
+        task_id: document.getElementById('ntId').value,
+        name: document.getElementById('ntName').value,
+        priority: document.getElementById('ntPriority').value,
+        description: document.getElementById('ntDesc').value
+      }
+    });
+    const t = res.task;
+    showToast(`Task ${t.task_id} inserted (Arrival #${t.arrival_order})`, 'success');
+    const box = document.getElementById('ntResult');
+    box.classList.remove('d-none');
+    box.innerHTML = `
+      <div class="alert alert-success border-0 rounded-3 mb-0 small">
+        <strong>Inserted:</strong> ${esc(t.task_id)} – ${esc(t.name)} (${priorityBadge(t.priority, t.label)}, Arrival #${t.arrival_order}) · Operation: <code>${esc(res.operation)}</code> (${esc(res.complexity)})
+      </div>`;
+    e.target.reset();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

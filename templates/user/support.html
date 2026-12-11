@@ -1,0 +1,242 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Support Center – TaskFlow{% endblock %}
+{% block breadcrumb %}Support Center{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Help &amp; Support Center</h3>
+    <p class="text-muted small mb-0">Submit a support request, attach an optional screenshot, and track administrator responses.</p>
+  </div>
+  <a href="{{ url_for('user.settings_page') }}" class="btn btn-soft btn-sm">
+    <i class="fa-solid fa-gear me-1"></i> Account Settings
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Submit Support Ticket Form -->
+  <div class="col-lg-5">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-ticket me-2 text-success"></i>Submit a Support Query</h6>
+      <form id="ticketForm" onsubmit="submitTicket(event)" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="tkCat">Category</label>
+          <select id="tkCat" name="category" class="form-select" required>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {{ 'selected' if preselected_category == cat else '' }}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="tkSubj">Subject</label>
+          <input id="tkSubj" name="subject" class="form-control" placeholder="Brief summary of your issue or question" minlength="3" maxlength="200" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="tkMsg">Detailed Message</label>
+          <textarea id="tkMsg" name="message" class="form-control" rows="4" placeholder="Describe steps, task IDs, or questions in detail..." minlength="10" required></textarea>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold" for="tkFile">Optional Screenshot (PNG/JPG/WEBP/GIF, max 5 MB)</label>
+          <input id="tkFile" name="screenshot" type="file" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.gif,.webp">
+        </div>
+        <button type="submit" class="btn btn-teal w-100" id="tkSubmitBtn">
+          <i class="fa-solid fa-paper-plane me-1"></i> Submit Support Ticket
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- User's Submitted Tickets -->
+  <div class="col-lg-7" id="myTickets">
+    <div class="tf-card p-4">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">My Support Tickets <span class="badge bg-light text-dark border ms-1" id="tkCount">0</span></h6>
+        <div class="d-flex flex-wrap gap-2">
+          <input id="tkSearch" class="form-control form-control-sm" style="width:165px;" placeholder="Search tickets..." oninput="loadTickets()">
+          <select id="tkFilterStatus" class="form-select form-select-sm w-auto" onchange="loadTickets()">
+            <option value="">All Statuses</option>
+            <option>Open</option>
+            <option>In Progress</option>
+            <option>Waiting for User</option>
+            <option>Resolved</option>
+            <option>Closed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive" id="tkTableWrap">
+        <table class="table tf-table table-sm">
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Subject</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Replies</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tkBody"></tbody>
+        </table>
+      </div>
+
+      <div id="tkEmpty" class="tf-empty d-none">
+        <div class="tf-empty-icon"><i class="fa-regular fa-life-ring"></i></div>
+        <div class="fw-semibold text-dark">No support tickets yet</div>
+        <p class="small mb-0">Submit a query on the left if you need assistance from an administrator.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ticket Thread & Reply Modal -->
+<div class="modal fade" id="ticketThreadModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <div>
+          <span class="font-mono small text-muted" id="tmNumber"></span>
+          <h5 class="modal-title fw-bold mb-0" id="tmTitle">Ticket</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="tmBody">Loading...</div>
+      <div class="modal-footer border-top d-block" id="tmFooter">
+        <form onsubmit="sendUserReply(event)" class="d-flex gap-2">
+          <input id="tmReplyMsg" class="form-control form-control-sm" placeholder="Write a follow-up reply..." required>
+          <button type="submit" class="btn btn-teal btn-sm text-nowrap">Send Reply</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let activeTicketId = null;
+
+function statusBadgeHtml(st) {
+  const map = {
+    'Open': 'bg-primary-subtle text-primary',
+    'In Progress': 'bg-warning-subtle text-warning-emphasis',
+    'Waiting for User': 'bg-info-subtle text-info-emphasis',
+    'Resolved': 'bg-success-subtle text-success',
+    'Closed': 'bg-secondary-subtle text-secondary'
+  };
+  return `<span class="badge ${map[st] || 'bg-light text-dark'}">${esc(st)}</span>`;
+}
+
+async function loadTickets() {
+  const q = document.getElementById('tkSearch').value;
+  const st = document.getElementById('tkFilterStatus').value;
+  try {
+    const d = await api(`/api/support/tickets?q=${encodeURIComponent(q)}&status=${encodeURIComponent(st)}`);
+    const rows = d.tickets || [];
+    document.getElementById('tkCount').textContent = rows.length;
+    document.getElementById('tkEmpty').classList.toggle('d-none', rows.length > 0);
+    document.getElementById('tkTableWrap').classList.toggle('d-none', rows.length === 0);
+    document.getElementById('tkBody').innerHTML = rows.map(t => `
+      <tr>
+        <td class="font-mono fw-semibold text-nowrap">${esc(t.ticket_number)}</td>
+        <td>
+          <div class="fw-semibold">${esc(t.subject)}</div>
+          <div class="small text-muted">${formatDate(t.updated_at)}</div>
+        </td>
+        <td class="small text-muted">${esc(t.category)}</td>
+        <td>${statusBadgeHtml(t.status)}</td>
+        <td class="font-mono small">${t.reply_count}</td>
+        <td><button class="btn btn-sm btn-soft" onclick="openTicket(${t.id})">View Thread</button></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function submitTicket(e) {
+  e.preventDefault();
+  const btn = document.getElementById('tkSubmitBtn');
+  btn.disabled = true;
+  try {
+    const fd = new FormData(document.getElementById('ticketForm'));
+    const res = await api('/api/support/tickets', { method: 'POST', body: fd });
+    showToast(res.message, 'success');
+    document.getElementById('ticketForm').reset();
+    await loadTickets();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function openTicket(id) {
+  activeTicketId = id;
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ticketThreadModal'));
+  document.getElementById('tmBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm"></span></div>';
+  modal.show();
+  await refreshTicketModal();
+}
+
+async function refreshTicketModal() {
+  if (!activeTicketId) return;
+  try {
+    const d = await api(`/api/support/tickets/${activeTicketId}`);
+    const t = d.ticket;
+    document.getElementById('tmNumber').textContent = `${t.ticket_number} · ${t.category}`;
+    document.getElementById('tmTitle').textContent = t.subject;
+    document.getElementById('tmFooter').classList.toggle('d-none', t.status === 'Closed');
+
+    const attachHtml = t.has_attachment
+      ? `<div class="mt-2"><a href="/support/attachments/${t.id}" target="_blank" class="btn btn-sm btn-soft"><i class="fa-regular fa-image me-1"></i>View Attached Screenshot (${esc(t.attachment_original_name || 'screenshot')})</a></div>`
+      : '';
+
+    const repliesHtml = (t.replies || []).length
+      ? t.replies.map(r => `
+          <div class="p-3 rounded-3 mb-2 ${r.sender_role === 'admin' ? 'bg-success-subtle border border-success-subtle' : 'bg-light border'}">
+            <div class="d-flex justify-content-between small mb-1">
+              <strong>${esc(r.sender_name)} <span class="badge ${r.sender_role === 'admin' ? 'bg-dark' : 'bg-secondary'} ms-1">${esc(r.sender_role)}</span></strong>
+              <span class="text-muted">${formatDate(r.created_at)}</span>
+            </div>
+            <div class="small">${esc(r.message)}</div>
+          </div>`).join('')
+      : '<div class="text-muted small py-2">No administrator replies yet.</div>';
+
+    document.getElementById('tmBody').innerHTML = `
+      <div class="mb-3 d-flex justify-content-between align-items-center">
+        ${statusBadgeHtml(t.status)}
+        <span class="small text-muted">Created ${formatDate(t.created_at)}</span>
+      </div>
+      <div class="p-3 rounded-3 bg-light border mb-3">
+        <div class="small fw-bold text-muted mb-1">Original Request</div>
+        <div class="small">${esc(t.message)}</div>
+        ${attachHtml}
+      </div>
+      <h6 class="fw-bold small text-uppercase text-muted mb-2">Conversation Thread</h6>
+      ${repliesHtml}`;
+  } catch (err) {
+    document.getElementById('tmBody').innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+  }
+}
+
+async function sendUserReply(e) {
+  e.preventDefault();
+  if (!activeTicketId) return;
+  const input = document.getElementById('tmReplyMsg');
+  try {
+    await api(`/api/support/tickets/${activeTicketId}/reply`, {
+      method: 'POST',
+      body: { message: input.value }
+    });
+    input.value = '';
+    showToast('Reply sent.', 'success');
+    await Promise.all([refreshTicketModal(), loadTickets()]);
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadTickets);
+</script>
+{% endblock %}

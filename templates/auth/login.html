@@ -1,0 +1,56 @@
+{% extends "layouts/base.html" %}
+{% block title %}Sign In – TaskFlow{% endblock %}
+{% block body_class %}tf-auth-bg{% endblock %}
+
+{% block root_content %}
+<div class="container py-5 min-vh-100 d-flex align-items-center justify-content-center">
+  <div class="col-12 col-md-8 col-lg-5">
+    <div class="text-center mb-4">
+      <a href="{{ url_for('auth.landing') }}" class="text-decoration-none d-inline-flex align-items-center gap-2 text-white">
+        <span class="tf-brand-icon"><i class="fa-solid fa-layer-group"></i></span>
+        <span class="fs-4 fw-bold">TaskFlow</span>
+      </a>
+      <p class="text-white-50 small mt-2 mb-0">Intelligent Priority Scheduler</p>
+    </div>
+
+    <div class="tf-auth-card p-4 p-md-5">
+      <h4 class="fw-bold mb-1" style="color:#101B2B;">Sign in to your account</h4>
+      <p class="text-muted small mb-4">Access your isolated priority queue or administrative console.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat }} py-2 small rounded-3">{{ msg }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="identifier">Email or Username</label>
+          <input type="text" class="form-control" id="identifier" name="identifier" value="{{ identifier or '' }}" placeholder="you@example.com or username" required autofocus>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label small fw-semibold mb-1" for="password">Password</label>
+            <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none" style="color:#0D9488;">Forgot password?</a>
+          </div>
+          <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="remember" name="remember" value="1">
+          <label class="form-check-label small text-muted" for="remember">Keep me signed in for 7 days</label>
+        </div>
+        <button type="submit" class="btn btn-teal w-100 py-2">
+          <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In
+        </button>
+      </form>
+
+      <div class="text-center mt-4 pt-3 border-top small text-muted">
+        Don't have an account? <a href="{{ url_for('auth.signup') }}" class="fw-semibold text-decoration-none" style="color:#0D9488;">Create an account</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

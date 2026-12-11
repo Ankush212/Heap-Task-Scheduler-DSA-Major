@@ -1,0 +1,67 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Notification Center – TaskFlow{% endblock %}
+{% block breadcrumb %}Notifications{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Notification Center</h3>
+    <p class="text-muted small mb-0">Task completions, administrator announcements, and support ticket updates.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('user.settings_page') }}" class="btn btn-soft btn-sm"><i class="fa-solid fa-sliders me-1"></i> Preferences</a>
+    <button class="btn btn-teal btn-sm" onclick="markAllRead()"><i class="fa-solid fa-check-double me-1"></i> Mark All as Read</button>
+  </div>
+</div>
+
+<div class="tf-card p-4">
+  <div id="notifContainer">Loading notifications...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadAllNotifs() {
+  try {
+    const d = await api('/api/notifications');
+    const items = d.notifications || [];
+    const box = document.getElementById('notifContainer');
+    if (!items.length) {
+      box.innerHTML = `<div class="tf-empty"><div class="tf-empty-icon"><i class="fa-regular fa-bell-slash"></i></div><div class="fw-semibold text-dark">No notifications yet</div><p class="small mb-0">Updates about your tasks, support tickets, and announcements appear here.</p></div>`;
+      return;
+    }
+    box.innerHTML = '<div class="list-group list-group-flush">' + items.map(n => `
+      <div class="list-group-item px-2 py-3 d-flex flex-wrap justify-content-between align-items-start gap-2 ${n.is_read ? '' : 'bg-success-subtle bg-opacity-10 rounded-3'}">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            ${n.is_read ? '' : '<span class="badge bg-success">Unread</span>'}
+            <span class="badge bg-light text-dark border">${esc(n.notification_type.replaceAll('_', ' '))}</span>
+            <strong class="small">${esc(n.title)}</strong>
+          </div>
+          <div class="small text-secondary">${esc(n.message)}</div>
+          <div class="text-muted mt-1" style="font-size:0.75rem;">${formatDate(n.created_at)}</div>
+        </div>
+        ${n.is_read ? '<span class="small text-muted">Read</span>' : `<button class="btn btn-sm btn-soft" onclick="markOneRead(${n.id})">Mark as Read</button>`}
+      </div>
+    `).join('') + '</div>';
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function markOneRead(id) {
+  await api(`/api/notifications/${id}/read`, { method: 'POST' });
+  await loadAllNotifs();
+  if (window.refreshUnreadBadge) window.refreshUnreadBadge();
+}
+
+async function markAllRead() {
+  const res = await api('/api/notifications/read-all', { method: 'POST' });
+  showToast(res.message, 'success');
+  await loadAllNotifs();
+  if (window.refreshUnreadBadge) window.refreshUnreadBadge();
+}
+
+document.addEventListener('DOMContentLoaded', loadAllNotifs);
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Announcements – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}Announcements{% endblock %}
+
+{% block page_content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1" style="color:#101B2B;">Platform Announcements</h3>
+  <p class="text-muted small mb-0">Broadcast notices to all active users or selected accounts via the application notification center and opted-in emails.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="tf-admin-panel">
+      <div class="tf-admin-panel-head"><span><i class="fa-solid fa-bullhorn me-2 text-success"></i>Publish Announcement</span></div>
+      <div class="p-4">
+        <form onsubmit="publishAnnouncement(event)">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="annTitle">Announcement Title</label>
+            <input id="annTitle" class="form-control" placeholder="e.g. Scheduled Maintenance Notice" minlength="3" maxlength="160" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="annMsg">Message</label>
+            <textarea id="annMsg" class="form-control" rows="4" placeholder="Write the announcement details..." minlength="5" required></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Target Audience</label>
+            <div class="d-flex gap-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="annScope" id="scopeAll" value="all" checked onchange="toggleRecipientPicker()">
+                <label class="form-check-label small" for="scopeAll">All Active Users</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="annScope" id="scopeSel" value="selected" onchange="toggleRecipientPicker()">
+                <label class="form-check-label small" for="scopeSel">Selected Users</label>
+              </div>
+            </div>
+          </div>
+          <div id="recipientPicker" class="mb-3 p-2 border rounded bg-light d-none" style="max-height:170px;overflow-y:auto;">
+            {% for u in users %}
+              <div class="form-check small">
+                <input class="form-check-input ann-user-cb" type="checkbox" value="{{ u.id }}" id="u_{{ u.id }}">
+                <label class="form-check-label" for="u_{{ u.id }}">{{ u.full_name }} (@{{ u.username }})</label>
+              </div>
+            {% endfor %}
+          </div>
+          <button type="submit" class="btn btn-teal w-100" id="annBtn">
+            <i class="fa-solid fa-paper-plane me-1"></i> Publish Announcement
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="tf-admin-panel">
+      <div class="tf-admin-panel-head"><span><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Publication History</span></div>
+      <div class="table-responsive">
+        <table class="table tf-table table-sm">
+          <thead><tr><th>Title</th><th>Scope</th><th>Recipients</th><th>Published By</th><th>Date</th></tr></thead>
+          <tbody id="annHistoryBody">
+            {% for a in history %}
+              <tr>
+                <td>
+                  <div class="fw-semibold small">{{ a.title }}</div>
+                  <div class="small text-muted text-truncate" style="max-width:260px;">{{ a.message }}</div>
+                </td>
+                <td><span class="badge bg-light text-dark border">{{ a.target_scope }}</span></td>
+                <td class="font-mono small">{{ a.recipient_count }}</td>
+                <td class="font-mono small">@{{ a.admin_username }}</td>
+                <td class="small text-muted text-nowrap">{{ a.created_at[:16].replace('T', ' ') if a.created_at else '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4 small">No announcements published yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleRecipientPicker() {
+  const isSel = document.getElementById('scopeSel').checked;
+  document.getElementById('recipientPicker').classList.toggle('d-none', !isSel);
+}
+
+async function publishAnnouncement(e) {
+  e.preventDefault();
+  const btn = document.getElementById('annBtn');
+  btn.disabled = true;
+  const scope = document.getElementById('scopeSel').checked ? 'selected' : 'all';
+  const userIds = Array.from(document.querySelectorAll('.ann-user-cb:checked')).map(cb => Number(cb.value));
+  try {
+    const res = await api('/api/admin/announcements', {
+      method: 'POST',
+      body: {
+        title: document.getElementById('annTitle').value,
+        message: document.getElementById('annMsg').value,
+        target_scope: scope,
+        user_ids: userIds
+      }
+    });
+    showToast(res.message, 'success');
+    e.target.reset();
+    toggleRecipientPicker();
+    const listRes = await api('/api/admin/announcements');
+    document.getElementById('annHistoryBody').innerHTML = (listRes.announcements || []).map(a => `
+      <tr>
+        <td><div class="fw-semibold small">${esc(a.title)}</div><div class="small text-muted text-truncate" style="max-width:260px;">${esc(a.message)}</div></td>
+        <td><span class="badge bg-light text-dark border">${esc(a.target_scope)}</span></td>
+        <td class="font-mono small">${a.recipient_count}</td>
+        <td class="font-mono small">@${esc(a.admin_username)}</td>
+        <td class="small text-muted text-nowrap">${formatDate(a.created_at)}</td>
+      </tr>`).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

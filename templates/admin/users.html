@@ -1,0 +1,158 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}User Management – TaskFlow Admin{% endblock %}
+{% block breadcrumb %}User Management{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">User Management</h3>
+    <p class="text-muted small mb-0">Inspect accounts, individual queue stats, and manage activation status.</p>
+  </div>
+</div>
+
+<div class="tf-card p-4">
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Registered Accounts <span class="badge bg-light text-dark border ms-1" id="userCount">0</span></h6>
+    <div class="d-flex flex-wrap gap-2">
+      <input id="uq" class="form-control form-control-sm" style="width:220px;" placeholder="Search name, username, email..." oninput="loadUsers()">
+      <select id="uStatus" class="form-select form-select-sm w-auto" onchange="loadUsers()">
+        <option value="">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+      <select id="uRole" class="form-select form-select-sm w-auto" onchange="loadUsers()">
+        <option value="">All Roles</option>
+        <option value="user">User</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table tf-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Full Name</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Registered</th>
+          <th>Status</th>
+          <th>Role</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="usersBody"></tbody>
+    </table>
+  </div>
+  <div id="usersEmpty" class="tf-empty d-none">
+    <div class="tf-empty-icon"><i class="fa-solid fa-users-slash"></i></div>
+    <div class="fw-semibold text-dark">No users matched your filters</div>
+  </div>
+</div>
+
+<!-- User Detail Modal -->
+<div class="modal fade" id="userDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="udTitle">User Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="udBody">Loading...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const selfId = {{ current_user.id }};
+
+async function loadUsers() {
+  const q = document.getElementById('uq').value;
+  const status = document.getElementById('uStatus').value;
+  const role = document.getElementById('uRole').value;
+  try {
+    const d = await api(`/api/admin/users?q=${encodeURIComponent(q)}&status=${encodeURIComponent(status)}&role=${encodeURIComponent(role)}`);
+    const users = d.users || [];
+    document.getElementById('userCount').textContent = users.length;
+    document.getElementById('usersEmpty').classList.toggle('d-none', users.length > 0);
+    document.getElementById('usersBody').innerHTML = users.map(u => {
+      const isSelf = u.id === selfId;
+      return `
+        <tr>
+          <td class="font-mono">#${u.id}</td>
+          <td class="fw-semibold">${esc(u.full_name)}</td>
+          <td class="font-mono">@${esc(u.username)}</td>
+          <td class="small text-muted">${esc(u.email)}</td>
+          <td class="small text-muted">${formatDate(u.created_at)}</td>
+          <td><span class="status-badge ${u.is_active ? 'status-active' : 'status-inactive'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
+          <td><span class="badge ${u.role === 'admin' ? 'bg-dark' : 'bg-secondary-subtle text-dark'}">${esc(u.role)}</span></td>
+          <td>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-soft" title="Inspect User" onclick="inspectUser(${u.id})"><i class="fa-regular fa-eye"></i></button>
+              <a class="btn btn-sm btn-soft" title="View User Tasks" href="/admin/tasks?user_id=${u.id}"><i class="fa-solid fa-list-check"></i></a>
+              <button class="btn btn-sm ${u.is_active ? 'btn-outline-danger' : 'btn-outline-success'}"
+                      ${isSelf ? 'disabled title="Cannot deactivate yourself"' : ''}
+                      onclick="toggleUser(${u.id}, '${esc(u.username)}', ${u.is_active})">
+                ${u.is_active ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function inspectUser(uid) {
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('userDetailModal'));
+  document.getElementById('udBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm"></span></div>';
+  modal.show();
+  try {
+    const d = await api(`/api/admin/users/${uid}`);
+    const u = d.user, s = d.stats;
+    document.getElementById('udTitle').textContent = `${u.full_name} (@${u.username})`;
+    document.getElementById('udBody').innerHTML = `
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="p-2 bg-light rounded border text-center"><div class="small text-muted">Pending</div><strong>${s.pending}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 bg-light rounded border text-center"><div class="small text-muted">Completed</div><strong>${s.completed}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 bg-light rounded border text-center"><div class="small text-muted">Insert Ops</div><strong>${s.insert_ops}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 bg-light rounded border text-center"><div class="small text-muted">Extract Ops</div><strong>${s.extract_ops}</strong></div></div>
+      </div>
+      <div class="small mb-3">
+        <div><strong>Email:</strong> ${esc(u.email)} · <strong>Role:</strong> ${esc(u.role)} · <strong>Heap Invariant:</strong> <span class="${s.invariant_ok ? 'text-success' : 'text-danger'}">${s.invariant_ok}</span></div>
+      </div>
+      <h6 class="fw-bold small text-uppercase text-muted">Pending Tasks (${d.pending_tasks.length})</h6>
+      ${d.pending_tasks.length ? `
+        <div class="table-responsive mb-2"><table class="table table-sm"><thead><tr><th>ID</th><th>Name</th><th>Priority</th><th>Arrival</th></tr></thead><tbody>
+        ${d.pending_tasks.map(t => `<tr><td class="font-mono">${esc(t.task_id)}</td><td>${esc(t.name)}</td><td>${priorityBadge(t.priority, t.label)}</td><td>#${t.arrival_order}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="small text-muted mb-3">No pending tasks.</div>'}
+      <a href="/admin/tasks?user_id=${u.id}" class="btn btn-sm btn-teal">Open Full Task List</a>`;
+  } catch (err) {
+    document.getElementById('udBody').innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+  }
+}
+
+async function toggleUser(uid, uname, isActive) {
+  const ok = await confirmAction({
+    title: isActive ? 'Deactivate Account' : 'Activate Account',
+    message: `Are you sure you want to ${isActive ? 'deactivate' : 'activate'} user @${uname}?`,
+    confirmText: isActive ? 'Deactivate' : 'Activate',
+    confirmClass: isActive ? 'btn-danger' : 'btn-success'
+  });
+  if (!ok) return;
+  try {
+    const res = await api(`/api/admin/users/${uid}/toggle-status`, { method: 'POST' });
+    showToast(res.message, 'success');
+    await loadUsers();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadUsers);
+</script>
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends "layouts/user_layout.html" %}
+{% block title %}Heap Visualization – TaskFlow{% endblock %}
+{% block breadcrumb %}Heap Visualization{% endblock %}
+
+{% block page_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1" style="color:#101B2B;">Live Binary Min-Heap Visualizer</h3>
+    <p class="text-muted small mb-0">Rendered directly from your backend Python <code>HeapScheduler</code> array (never simulated in JS).</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-teal" onclick="extractOnHeap()"><i class="fa-solid fa-play me-1"></i> Extract Root (heappop)</button>
+    <button class="btn btn-soft" onclick="loadHeap()"><i class="fa-solid fa-rotate me-1"></i> Refresh</button>
+  </div>
+</div>
+
+<!-- Live Controls & Invariant Header -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="tf-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-bolt me-2 text-success"></i>Live Heap Insert (Watch Animation)</h6>
+      <form class="row g-2" onsubmit="insertOnHeap(event)">
+        <div class="col-4"><input id="hTid" class="form-control form-control-sm font-mono" placeholder="ID (T201)" required></div>
+        <div class="col-8"><input id="hName" class="form-control form-control-sm" placeholder="Task name" required></div>
+        <div class="col-7">
+          <select id="hPri" class="form-select form-select-sm">
+            <option value="1">1 – Critical</option>
+            <option value="2">2 – High</option>
+            <option value="3" selected>3 – Medium</option>
+            <option value="4">4 – Low</option>
+            <option value="5">5 – Very Low</option>
+          </select>
+        </div>
+        <div class="col-5">
+          <button class="btn btn-sm btn-teal w-100" type="submit">Insert (O(log n))</button>
+        </div>
+      </form>
+      <hr class="my-3">
+      <div class="d-flex justify-content-between small">
+        <span class="text-muted">Min-Heap Invariant: <strong id="heapInv" class="text-success">Checking...</strong></span>
+        <span class="text-muted">Size: <strong id="heapSize">0</strong></span>
+      </div>
+      <div class="small text-muted mt-1">Root = Next Task · <code>Parent=(i-1)//2</code> · <code>Left=2i+1</code> · <code>Right=2i+2</code></div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="tf-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-brackets-square me-2" style="color:#0D9488;"></i>Internal Heap Array (<code>heapq</code> backing store)</h6>
+        <span class="badge bg-success-subtle text-success" id="rootTag">Root: None</span>
+      </div>
+      <div id="heapArrayBox" class="d-flex flex-wrap gap-2 mt-2"></div>
+      <div id="selectedNodeBox" class="mt-3 p-2 px-3 rounded-3 bg-light border small text-muted d-none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SVG Binary Tree Canvas -->
+<div class="tf-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0"><i class="fa-solid fa-diagram-project me-2" style="color:#0D9488;"></i>Binary Min-Heap Tree</h6>
+    <div class="d-flex flex-wrap gap-2 small">
+      <span class="priority-badge p1">P1 Critical</span>
+      <span class="priority-badge p2">P2 High</span>
+      <span class="priority-badge p3">P3 Medium</span>
+      <span class="priority-badge p4">P4 Low</span>
+      <span class="priority-badge p5">P5 Very Low</span>
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+    <svg id="heapTreeSvg" height="120"></svg>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadHeap() {
+  try {
+    const d = await api('/api/heap');
+    document.getElementById('heapSize').textContent = d.size;
+    const invEl = document.getElementById('heapInv');
+    invEl.textContent = d.invariant_ok ? 'Valid (Parent <= Children)' : 'Violated';
+    invEl.className = d.invariant_ok ? 'text-success' : 'text-danger';
+    document.getElementById('rootTag').textContent = d.root ? `Root: ${d.root.task_id} (P${d.root.priority} #${d.root.arrival})` : 'Root: Empty';
+
+    renderHeapTree(
+      document.getElementById('heapTreeSvg'),
+      document.getElementById('heapArrayBox'),
+      d.array,
+      (node, idx) => {
+        const box = document.getElementById('selectedNodeBox');
+        box.classList.remove('d-none');
+        box.innerHTML = `Node <strong>[${idx}]</strong> · <strong>${esc(node.task_id)}</strong> — ${esc(node.name)} (Priority ${node.priority}, Arrival #${node.arrival}, Parent=${node.parent_index ?? 'None'}, Left=${node.left_index ?? 'None'}, Right=${node.right_index ?? 'None'})`;
+      }
+    );
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function insertOnHeap(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/tasks', {
+      method: 'POST',
+      body: {
+        task_id: document.getElementById('hTid').value,
+        name: document.getElementById('hName').value,
+        priority: document.getElementById('hPri').value
+      }
+    });
+    showToast(`Inserted ${res.task.task_id} via heappush()`, 'success');
+    document.getElementById('hTid').value = '';
+    document.getElementById('hName').value = '';
+    await loadHeap();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function extractOnHeap() {
+  try {
+    const res = await api('/api/tasks/extract', { method: 'POST' });
+    showToast(res.task ? `Extracted root ${res.task.task_id} via heappop()` : res.message, res.task ? 'success' : 'info');
+    await loadHeap();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadHeap);
+</script>
+{% endblock %}

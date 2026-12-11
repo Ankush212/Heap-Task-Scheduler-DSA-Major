@@ -1,0 +1,104 @@
+{% extends "layouts/admin_layout.html" %}
+{% block title %}Admin Profile – TaskFlow{% endblock %}
+{% block breadcrumb %}Admin Profile{% endblock %}
+
+{% block page_content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="tf-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="tf-avatar" style="width:56px;height:56px;font-size:1.2rem;">{{ current_user.full_name[:2]|upper }}</div>
+        <div>
+          <h5 class="fw-bold mb-0">{{ current_user.full_name }}</h5>
+          <div class="small text-muted">@{{ current_user.username }}</div>
+          <span class="tf-role-pill tf-role-admin mt-1 d-inline-block">Administrator</span>
+        </div>
+      </div>
+
+      <div class="small bg-light p-3 rounded-3 border mb-3">
+        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Email</span><strong>{{ current_user.email }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Registered</span><strong>{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Total Users Managed</span><strong>{{ overview.cards.total_users }}</strong></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Backend Mail Service</span><strong>{{ smtp_info.status }}</strong></div>
+      </div>
+
+      <form method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-danger w-100"><i class="fa-solid fa-right-from-bracket me-1"></i> Sign Out</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7 d-flex flex-column gap-4">
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Update Administrator Profile</h6>
+      <form onsubmit="updateAdminProfile(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Full Name</label>
+          <input id="apName" class="form-control" value="{{ current_user.full_name }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username (read-only)</label>
+          <input class="form-control bg-light" value="{{ current_user.username }}" disabled>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email Address</label>
+          <input id="apEmail" type="email" class="form-control" value="{{ current_user.email }}" required>
+        </div>
+        <button type="submit" class="btn btn-teal">Save Profile</button>
+      </form>
+    </div>
+
+    <div class="tf-card p-4">
+      <h6 class="fw-bold mb-3">Change Administrator Password</h6>
+      <form onsubmit="changeAdminPassword(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Current Password</label>
+          <input id="acpOld" type="password" class="form-control" required>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input id="acpNew" type="password" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Confirm Password</label>
+            <input id="acpConfirm" type="password" class="form-control" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-navy">Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function updateAdminProfile(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/admin/profile', {
+      method: 'POST',
+      body: { full_name: document.getElementById('apName').value, email: document.getElementById('apEmail').value }
+    });
+    showToast(res.message, 'success');
+  } catch (err) { showToast(err.message, 'danger'); }
+}
+async function changeAdminPassword(e) {
+  e.preventDefault();
+  try {
+    const res = await api('/api/admin/password', {
+      method: 'POST',
+      body: {
+        current_password: document.getElementById('acpOld').value,
+        new_password: document.getElementById('acpNew').value,
+        confirm_password: document.getElementById('acpConfirm').value
+      }
+    });
+    showToast(res.message, 'success');
+    e.target.reset();
+  } catch (err) { showToast(err.message, 'danger'); }
+}
+</script>
+{% endblock %}
